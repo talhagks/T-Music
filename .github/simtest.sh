@@ -1,10 +1,5 @@
 set -eo pipefail
 mkdir -p shots media
-gem list xcodeproj; gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj -N
-ruby -e 'require "xcodeproj"; p=Xcodeproj::Project.open("TMusic.xcodeproj"); p.targets.each{|t| t.build_configurations.each{|c| c.build_settings["CODE_SIGN_STYLE"]="Manual"}}; p.save; puts "::notice::GEM OK"'
-xcodebuild -project TMusic.xcodeproj -scheme TMusic -configuration Release -destination generic/platform=iOS -archivePath build/a.xcarchive CODE_SIGNING_ALLOWED=NO archive > ar.log 2>&1 || { grep -E "error:" ar.log | sort -u | head -9 | sed "s/^/::error::/"; tail -20 ar.log; exit 1; }
-echo "::notice::ARCHIVE $(ls build/a.xcarchive/Products/Applications)"; plutil -p build/a.xcarchive/Products/Applications/TMusic.app/Info.plist
-git checkout TMusic.xcodeproj
 which ffmpeg || brew install -q ffmpeg
 ffmpeg -v error -f lavfi -i "sine=330:d=40" -metadata title="Gece Yolu" -metadata artist="Şule Işık" media/a.mp3
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
@@ -46,7 +41,7 @@ s=s.replace("        .onOpenURL","""        .task {
 P
 xcodebuild -project TMusic.xcodeproj -target TMusic -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | sed "s/^/::error::/"; tail -30 build.log; exit 1; }
 grep "warning:" build.log | sort -u || true
-for d in iPhone iPad; do
+for d in $DEVICE; do
   id=$(xcrun simctl list devices available | grep "$d" | grep -oE '[0-9A-F-]{36}' | head -1)
   xcrun simctl boot $id; xcrun simctl bootstatus $id >/dev/null
   xcrun simctl install $id build/Debug-iphonesimulator/TMusic.app
@@ -61,3 +56,7 @@ for d in iPhone iPad; do
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"
   xcrun simctl shutdown $id
 done
+W=300; T=6x2; [ "$DEVICE" = iPad ] && W=520 && T=4x3
+ffmpeg -v error -pattern_type glob -i "shots/*.png" -vf "scale=$W:-2,tile=$T" -q:v 6 sheet%d.jpg
+for f in sheet*.jpg; do echo "@@BEGIN $f"; base64 -b 900 < $f | sed "s/^/@@/"; done
+echo "@@END"

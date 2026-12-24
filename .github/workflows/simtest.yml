@@ -4,11 +4,11 @@ permissions:
   contents: read
 jobs:
   sim:
+    strategy:
+      matrix: {device: [iPhone, iPad]}
+    env: {DEVICE: '${{ matrix.device }}'}
     runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: bash .github/simtest.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: shots, path: shots}
