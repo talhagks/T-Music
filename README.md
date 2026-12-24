@@ -26,9 +26,11 @@ yeniden derlemen gerekir.
 
 ## Dosya ekleme
 
-- Uygulamada **+** düğmesiyle Dosyalar'dan seç, ya da
+- **+** düğmesiyle Dosyalar'dan şarkı, video, klasör ya da zip seç, veya
 - Dosyalar uygulamasında **iPhone'umda / iPad'imde > T-Music** klasörüne kopyala.
+- **+ > Albüm ekle**: ad, sanatçı, kapak ve şarkıları seçerek albüm oluştur.
+- **+ > Bağlantıdan albüm ekle**: archive.org albüm sayfası ya da doğrudan zip / MP3 bağlantısı.
+  Spotify, Apple Music ve YouTube gibi siteler dosya vermediği için desteklenmez.
 
-Videolar Podcast bölümüne girer. Ses dosyaları, **+** düğmesine bastığın bölüme eklenir.
-MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
-Uygulamayı silersen içindeki dosyalar da silinir.
+Videolar Podcast bölümüne girer. MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
+Uygulamayı silersen içindeki dosyalar da silinir; yeni sürümü eskisinin üstüne kur.
