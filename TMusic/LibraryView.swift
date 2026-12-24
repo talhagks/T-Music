@@ -63,11 +63,11 @@ struct LibraryView: View {
         List {
             HStack(spacing: 12) {
                 Button { player.playAll(list, shuffled: false) } label: {
-                    Label("Çal", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    HStack { Image(systemName: "play.fill"); Text("Çal") }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 Button { player.playAll(list, shuffled: true) } label: {
-                    Label("Karışık", systemImage: "shuffle").frame(maxWidth: .infinity)
+                    HStack { Image(systemName: "shuffle"); Text("Karışık") }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
             }
