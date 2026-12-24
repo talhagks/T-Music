@@ -129,28 +129,48 @@ private struct Tonearm: View {
         return (toCenter - offset) * 180 / .pi
     }
 
-    var body: some View {
+    private var angle: Double {
+        guard player.isPlaying else { return 0 }
         // Disc yarıçapı 0,40; çalınan bölüm bunun %95'inden %40'ına iner.
-        let radius = 0.4 * (0.95 - 0.55 * player.recordProgress)
-        let angle = player.isPlaying ? Self.angle(radius: radius) : 0
-        let metal = LinearGradient(colors: [Color(white: 0.95), Color(white: 0.6)], startPoint: .leading, endPoint: .trailing)
+        return Self.angle(radius: 0.4 * (0.95 - 0.55 * player.recordProgress))
+    }
+
+    var body: some View {
+        let shift: CGFloat = size * 0.008
         ZStack {
-            Circle().fill(Color(white: 0.11)).frame(width: size * 0.13, height: size * 0.13).position(x: size * 0.9, y: size * 0.16)
-            ZStack {
-                RoundedRectangle(cornerRadius: size * 0.01).fill(Color(white: 0.35))
-                    .frame(width: size * 0.055, height: size * 0.06).position(x: size * 0.9, y: size * 0.075)
-                Capsule().fill(metal).frame(width: size * 0.016, height: size * 0.6).position(x: size * 0.9, y: size * 0.38)
-                RoundedRectangle(cornerRadius: size * 0.008).fill(Color("Brand"))
-                    .frame(width: size * 0.036, height: size * 0.075).position(x: size * 0.9, y: size * 0.685)
-                Circle().fill(metal).frame(width: size * 0.06, height: size * 0.06).position(x: size * 0.9, y: size * 0.16)
-            }
-            .rotationEffect(.degrees(angle), anchor: Self.pivot)
-            .shadow(color: .black.opacity(0.45), radius: size * 0.012, x: -size * 0.008, y: size * 0.014)
-            .animation(.easeInOut(duration: 0.9), value: angle)
+            Circle().fill(Color(white: 0.11))
+                .frame(width: size * 0.13, height: size * 0.13)
+                .position(point(0.16))
+            arm
+                .rotationEffect(.degrees(angle), anchor: Self.pivot)
+                .shadow(color: .black.opacity(0.45), radius: size * 0.012, x: -shift, y: shift * 2)
+                .animation(.easeInOut(duration: 0.9), value: angle)
         }
         .frame(width: size, height: size)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var arm: some View {
+        ZStack {
+            part(Color(white: 0.35), width: 0.055, height: 0.06, y: 0.075)
+            part(Self.metal, width: 0.016, height: 0.6, y: 0.38)
+            part(Color("Brand"), width: 0.036, height: 0.075, y: 0.685)
+            Circle().fill(Self.metal)
+                .frame(width: size * 0.06, height: size * 0.06)
+                .position(point(0.16))
+        }
+        .frame(width: size, height: size)
+    }
+
+    private static let metal = LinearGradient(colors: [Color(white: 0.95), Color(white: 0.6)], startPoint: .leading, endPoint: .trailing)
+
+    private func point(_ y: CGFloat) -> CGPoint { CGPoint(x: size * 0.9, y: size * y) }
+
+    private func part<S: ShapeStyle>(_ style: S, width: CGFloat, height: CGFloat, y: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: size * 0.008).fill(style)
+            .frame(width: size * width, height: size * height)
+            .position(point(y))
     }
 }
 
