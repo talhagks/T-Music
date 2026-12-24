@@ -5,6 +5,7 @@ permissions:
 jobs:
   sim:
     strategy:
+      fail-fast: false
       matrix: {device: [iPhone, iPad]}
     env: {DEVICE: '${{ matrix.device }}'}
     runs-on: macos-15

@@ -1,5 +1,6 @@
 set -eo pipefail
 mkdir -p shots media
+prep() {
 which ffmpeg || brew install -q ffmpeg
 n=0
 while IFS='|' read t ar al c; do n=$((n+1))
@@ -14,8 +15,11 @@ Portakal|Ege Trio|Bahçe|0xf0a020
 X
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
 ffmpeg -v error -f lavfi -i "testsrc2=s=1280x720:d=90" -f lavfi -i "sine=220:d=90" -pix_fmt yuv420p -c:v h264_videotoolbox -b:v 2M "media/Teknoloji Sohbeti - Bölüm 1.mp4"
+}
+prep > prep.log 2>&1 &
+PREP=$!
 python3 - <<'P'
-q='TMusic/LibraryView.swift';t=open(q).read();t=t.replace('State private var section = Section.songs','State private var section = Section.albums');
+q='TMusic/LibraryView.swift';t=open(q).read();t=t.replace('State private var section = Section.songs','State private var section = Section.albums')
 if __import__('os').environ['DEVICE']=='iPad': open(q,'w').write(t)
 p='TMusic/TMusicApp.swift';s=open(p).read()
 s=s.replace("        .onOpenURL","""        .task {
@@ -62,11 +66,13 @@ s=s.replace("        .onOpenURL","""        .task {
             log("finished=\\(library.item(pod.id)!.finished) playing=\\(player.isPlaying) msg=\\(library.message ?? "-")")
             log("DONE")
         }
-        .onOpenURL""");if __import__('os').environ['DEVICE']=='iPhone': s=s.replace('NavigationStack { PlaylistsView() }','NavigationStack { if let a = library.albums().first { GroupView(group: a) } }')
+        .onOpenURL""")
+if __import__('os').environ['DEVICE']=='iPhone': s=s.replace('NavigationStack { PlaylistsView() }','NavigationStack { if let a = library.albums().first { GroupView(group: a) } }')
 open(p,'w').write(s)
 P
 xcodebuild -project TMusic.xcodeproj -target TMusic -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | sed "s/^/::error::/"; tail -30 build.log; exit 1; }
 grep "warning:" build.log | sort -u || true
+wait $PREP || { cat prep.log; exit 1; }
 for d in $DEVICE; do
   id=$(xcrun simctl list devices available | grep "$d" | grep -oE '[0-9A-F-]{36}' | head -1)
   xcrun simctl boot $id; xcrun simctl bootstatus $id >/dev/null
