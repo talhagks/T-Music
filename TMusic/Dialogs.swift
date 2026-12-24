@@ -40,7 +40,7 @@ struct DialogHost: ViewModifier {
                 Text("“\(item.title)” bu cihazdaki T-Music klasöründen silinecek.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
-                          allowedContentTypes: [.audio, .movie, .folder], allowsMultipleSelection: true) { result in
+                          allowedContentTypes: [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
                 switch result {
                 case .success(let urls):
                     let kind = dialogs.pickingKind

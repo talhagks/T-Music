@@ -15,6 +15,10 @@ Portakal|Ege Trio|Bahçe|0xf0a020
 X
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
 ffmpeg -v error -f lavfi -i "testsrc2=s=1280x720:d=90" -f lavfi -i "sine=220:d=90" -pix_fmt yuv420p -c:v h264_videotoolbox -b:v 2M "media/Teknoloji Sohbeti - Bölüm 1.mp4"
+mkdir -p z/CD1 z/CD2
+ffmpeg -v error -f lavfi -i "sine=700:d=5" -metadata title="Zip Bir" z/CD1/01.mp3
+ffmpeg -v error -f lavfi -i "sine=800:d=5" z/CD2/01.wav; echo x > z/notlar.txt
+(cd z && zip -q9r ../test.zip CD1 notlar.txt && zip -q0r ../test.zip CD2)
 }
 prep > prep.log 2>&1 &
 PREP=$!
@@ -31,39 +35,25 @@ s=s.replace("        .onOpenURL","""        .task {
             func nap(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
             await library.importFiles([], as: .music)
             await nap(3)
-            for i in library.items { log("\\(i.title)|\\(i.artist)|\\(i.duration)|\\(i.isVideo)|\\(i.kind)|art=\\(library.art(i) != nil)") }
-            let music = library.list(.music, search: "", sort: .title)
-            guard let first = music.first, let pod = library.items.first(where: { $0.isVideo }) else { log("EKSIK"); return }
-            player.play(first, from: music)
-            await nap(8)
-            log("music t=\\(player.time) playing=\\(player.isPlaying) next=\\(player.upNext.count)")
-            player.seek(to: player.duration - 2); await nap(6)
-            log("autoadvance=\\(player.currentID == music.last?.id && music.count > 1) t=\\(player.time)")
-            player.showPlayer = true; await nap(3)
+            func shot(_ n: String) async { await nap(1.2); log("SHOT \\(n)"); await nap(4) }
+            log("start=\\(library.items.count)")
+            await shot("home")
+            let zip = await library.importFiles([URL.temporaryDirectory.appending(path: "test.zip")], as: .music)
+            log("zip=\\(zip.compactMap { library.item($0)?.title }) msg=\\(library.message ?? "-")")
+            for bad in ["https://open.spotify.com/album/x", "merhaba", "https://example.com/"] {
+                do { _ = try await LinkDownload { _, _ in }.fetch(bad); log("bad OK?") } catch { log("bad: \\(error.localizedDescription.prefix(40))") }
+            }
+            do {
+                let a = try await LinkDownload { _, _ in }.fetch("https://archive.org/details/testmp3testfile")
+                let got = await library.importFiles([a.folder], as: .music)
+                log("archive=\\(a.name)|\\(a.artist)|cover=\\(a.cover != nil)|songs=\\(got.count) msg=\\(library.message ?? "-")")
+            } catch { log("archive ERR \\(error)") }
+            Dialogs.shared.album = AlbumDraft(fromLink: true); await shot("editor"); Dialogs.shared.album = nil; await nap(1)
+            tab = .music; await shot("music")
+            tab = .playlists; await shot("album")
             let disc = library.albums().first { $0.items.count > 1 }!
-            player.play(disc.items[0], from: disc.items, album: true); await nap(5)
-            log("record=\\(player.recordProgress) gaps=\\(player.recordGaps)")
-            player.next(); player.seek(to: 36); await nap(3); log("record=\\(player.recordProgress)"); player.pause(); await nap(3)
-            player.showPlayer = false; await nap(1)
-            player.setSpeed(1.5)
-            player.play(pod, from: [pod]); player.seek(to: 40); await nap(4)
-            log("pod t=\\(player.time) rate=\\(player.av.rate)")
-            player.play(first, from: music); await nap(1)
-            log("saved=\\(library.item(pod.id)!.position)")
-            library.playlists = [Playlist(name: "Yol için", items: music.map(\\.id))]; library.update(first.id) { $0.favorite = true }
-            let songs = library.items.filter { $0.album == "Pencere" || $0.title == "Çığlık" }
-            library.saveAlbum(name: "Kış Albümü", artist: "", songs: Set(songs.map(\\.id)), replacing: [], cover: library.art(songs.first { $0.album == "Pencere" }!))
-            await nap(1)
-            log("albums=" + library.albums().map { "\\($0.title):\\($0.items.count):\\($0.subtitle)" }.joined(separator: ","))
-            log("coverSet=\\(songs.allSatisfy { library.art($0) != nil })")
-            let folder = URL.temporaryDirectory.appending(path: "Klasor"); try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? FileManager.default.copyItem(at: library.url(first), to: folder.appending(path: "yeni.mp3"))
-            let got = await library.importFiles([folder], as: .music); log("folder=\\(got.count) msg=\\(library.message ?? "-")")
-            tab = .music; await nap(3); Dialogs.shared.album = AlbumDraft(name: "Kış Albümü", artist: "", songs: songs.map(\\.id)); await nap(4); Dialogs.shared.album = nil; await nap(1); tab = .podcasts; await nap(4); tab = .playlists; await nap(4)
-            player.play(library.item(pod.id)!, from: [pod]); player.showPlayer = true; await nap(3)
-            log("resumed t=\\(player.time)"); await nap(5)
-            player.seek(to: 88); await nap(4)
-            log("finished=\\(library.item(pod.id)!.finished) playing=\\(player.isPlaying) msg=\\(library.message ?? "-")")
+            player.play(disc.items[0], from: disc.items, album: true); await shot("sleeve")
+            player.showPlayer = true; await shot("turntable")
             log("DONE")
         }
         .onOpenURL""")
@@ -81,10 +71,14 @@ for d in $DEVICE; do
   xcrun simctl launch $id com.talhagks.tmusic; sleep 6; xcrun simctl io $id screenshot shots/$d-00.png
   xcrun simctl terminate $id com.talhagks.tmusic
   docs=$(xcrun simctl get_app_container $id com.talhagks.tmusic data)/Documents
-  rm -f "$docs/log.txt"; cp media/* "$docs/"
+  rm -f "$docs/log.txt"; cp media/* "$docs/"; mkdir -p "$docs/../tmp"; cp test.zip "$docs/../tmp/"
   xcrun simctl launch $id com.talhagks.tmusic
-  for i in $(seq 10 62); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
-  for i in $(seq 30); do grep -q -E "DONE|EKSIK" "$docs/log.txt" && break; sleep 2; done
+  seen=0
+  for i in $(seq 400); do
+    n=$(grep -c "^SHOT" "$docs/log.txt" 2>/dev/null || true)
+    if [ "${n:-0}" -gt $seen ]; then seen=$((seen+1)); xcrun simctl io $id screenshot shots/$d-1$seen.png >/dev/null 2>&1; fi
+    grep -q "^DONE" "$docs/log.txt" 2>/dev/null && break; sleep 0.3
+  done
   echo "=== $d"; cat "$docs/log.txt"
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"
   xcrun simctl shutdown $id

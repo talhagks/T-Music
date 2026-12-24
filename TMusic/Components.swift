@@ -213,11 +213,12 @@ struct ShelfCard: View {
     let list: [MediaItem]
 
     var body: some View {
-        let width: CGFloat = item.isVideo ? 260 : 156
+        // Yükseklik hep aynı: sıra, ilk kartın boyuna göre kesiliyor.
+        let width: CGFloat = item.isVideo ? 277 : 156
         Button { player.open(item, from: list) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 Artwork(item: item, radius: 10)
-                    .frame(width: width, height: item.isVideo ? width * 9 / 16 : width)
+                    .frame(width: width, height: 156)
                     .overlay(alignment: .bottom) {
                         if item.inProgress { ProgressView(value: item.progress).tint(.white).padding(10) }
                     }
@@ -248,6 +249,7 @@ struct AddButton: ToolbarContent {
                 Menu("Ekle", systemImage: "plus") {
                     Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
+                    Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("Podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
                 }
             }

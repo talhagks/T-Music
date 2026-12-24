@@ -7,6 +7,7 @@ struct AlbumDraft: Identifiable {
     var name = ""
     var artist = ""
     var songs: [UUID] = []
+    var fromLink = false
     var isNew: Bool { name.isEmpty }
 }
 
@@ -21,6 +22,11 @@ struct AlbumEditor: View {
     @State private var cover: UIImage?
     @State private var picking = false
     @State private var search = ""
+    @State private var link = ""
+    @State private var download: Task<Void, Never>?
+    @State private var share = 0.0
+    @State private var status = ""
+    @FocusState private var linkFocused: Bool
 
     init(draft: AlbumDraft) {
         self.draft = draft
@@ -50,6 +56,31 @@ struct AlbumEditor: View {
                     Text("Sanatçıyı boş bırakırsan şarkıların kendi sanatçısı kalır.")
                 }
                 Section {
+                    HStack {
+                        TextField("https://", text: $link)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($linkFocused).submitLabel(.go).onSubmit(startDownload)
+                            .disabled(download != nil)
+                        PasteButton(payloadType: String.self) { texts in
+                            Task { @MainActor in
+                                if let text = texts.first { link = text }
+                            }
+                        }
+                        .labelStyle(.iconOnly).buttonBorderShape(.capsule)
+                    }
+                    if download != nil {
+                        ProgressView(value: share) { Text(status) }
+                        Button("İndirmeyi durdur", role: .destructive) { download?.cancel() }
+                    } else {
+                        Button("Bağlantıdan indir", systemImage: "arrow.down.circle", action: startDownload)
+                            .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: {
+                    Text("Bağlantı")
+                } footer: {
+                    Text("archive.org albüm sayfası ya da doğrudan zip veya MP3 bağlantısı. İndirirken uygulama açık kalsın.")
+                }
+                Section {
                     Button("Dosyalar’dan şarkı veya klasör ekle", systemImage: "folder.badge.plus") { picking = true }
                         .disabled(library.isImporting)
                     if library.isImporting { ProgressView("Dosyalar ekleniyor") }
@@ -69,10 +100,10 @@ struct AlbumEditor: View {
                                           songs: selected, replacing: draft.songs, cover: cover)
                         dismiss()
                     }
-                    .disabled(cleanName.isEmpty || selected.isEmpty || library.isImporting)
+                    .disabled(cleanName.isEmpty || selected.isEmpty || library.isImporting || download != nil)
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .folder], allowsMultipleSelection: true) { result in
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .folder, .zip], allowsMultipleSelection: true) { result in
                 switch result {
                 case .success(let urls): Task { await add(urls) }
                 case .failure(let error): library.message = error.localizedDescription
@@ -90,7 +121,42 @@ struct AlbumEditor: View {
             }
         }
         .tint(Color.accentColor)
-        .interactiveDismissDisabled(library.isImporting)
+        .interactiveDismissDisabled(library.isImporting || download != nil)
+        .onAppear { if draft.fromLink { linkFocused = true } }
+        .onDisappear { download?.cancel() }
+    }
+
+    private func startDownload() {
+        guard download == nil, !link.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        linkFocused = false
+        share = 0
+        status = "Başlıyor"
+        download = Task {
+            // Ekran kapanınca indirme durmasın.
+            UIApplication.shared.isIdleTimerDisabled = true
+            defer {
+                UIApplication.shared.isIdleTimerDisabled = false
+                download = nil
+            }
+            do {
+                let album = try await LinkDownload { value, text in
+                    share = min(1, max(0, value))
+                    status = text
+                }.fetch(link)
+                defer { try? FileManager.default.removeItem(at: album.folder) }
+                status = "Kitaplığa ekleniyor"
+                let added = await library.importFiles([album.folder], as: .music)
+                selected.formUnion(added)
+                let tagged = added.lazy.compactMap { library.item($0)?.album }.first { !$0.isEmpty }
+                if cleanName.isEmpty { name = album.artist.isEmpty ? (tagged ?? album.name) : album.name }
+                if artist.isEmpty { artist = album.artist }
+                if cover == nil { cover = album.cover }
+                link = ""
+            } catch {
+                let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+                if !cancelled { library.message = error.localizedDescription }
+            }
+        }
     }
 
     private func add(_ urls: [URL]) async {

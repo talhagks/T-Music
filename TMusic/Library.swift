@@ -245,17 +245,42 @@ final class Library {
     nonisolated private static func copyAll(_ source: URL) -> (names: [String], problems: [String]) {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        if source.pathExtension.lowercased() == "zip" { return copyZip(source) }
         var files = [source]
         if (try? source.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
             let found = FileManager.default.enumerator(at: source, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-            files = (found?.allObjects as? [URL] ?? []).filter { isMedia($0.pathExtension) }
+            files = (found?.allObjects as? [URL] ?? []).filter { isMedia($0.pathExtension) || $0.pathExtension.lowercased() == "zip" }
             if files.isEmpty { return ([], ["\(source.lastPathComponent): klasörde ses ya da video yok"]) }
         }
         var names: [String] = [], problems: [String] = []
         for file in files {
+            if file != source, file.pathExtension.lowercased() == "zip" {
+                let inner = copyZip(file)
+                names += inner.names
+                problems += inner.problems
+                continue
+            }
             do { names.append(try copyIn(file)) } catch { problems.append("\(file.lastPathComponent): \(error.localizedDescription)") }
         }
         return (names, problems)
+    }
+
+    nonisolated private static func copyZip(_ zip: URL) -> (names: [String], problems: [String]) {
+        let temp = FileManager.default.temporaryDirectory.appending(path: "Zip-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        do {
+            var files: [URL] = []
+            var coordination: NSError?
+            var failure: Error?
+            NSFileCoordinator().coordinate(readingItemAt: zip, error: &coordination) { readable in
+                do { files = try Unzip.extract(readable, to: temp) { isMedia(($0 as NSString).pathExtension) } } catch { failure = error }
+            }
+            if let error = coordination ?? failure { throw error }
+            if files.isEmpty { return ([], ["\(zip.lastPathComponent): zip içinde ses ya da video yok"]) }
+            return (try files.map { try copyIn($0) }, [])
+        } catch {
+            return ([], ["\(zip.lastPathComponent): \(error.localizedDescription)"])
+        }
     }
 
     nonisolated private static func isMedia(_ ext: String) -> Bool {
