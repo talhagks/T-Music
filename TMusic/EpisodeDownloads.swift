@@ -16,12 +16,15 @@ final class EpisodeDownloads: NSObject {
     /// Bölüm kimliği -> 0...1
     private(set) var progress: [String: Double] = [:]
     @ObservationIgnored private var session: URLSession!
+    /// Arka plan servisi çalışmazsa kullanılan, uygulama açıkken süren indirme.
+    @ObservationIgnored private var direct: URLSession!
 
     private override init() {
         super.init()
         let settings = URLSessionConfiguration.background(withIdentifier: Self.sessionID)
         settings.sessionSendsLaunchEvents = true
         session = URLSession(configuration: settings, delegate: self, delegateQueue: .main)
+        direct = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
         session.getAllTasks { tasks in
             let names = tasks.filter { $0.state == .running }.compactMap(\.taskDescription)
             Task { @MainActor in
@@ -36,15 +39,21 @@ final class EpisodeDownloads: NSObject {
         guard progress[episode.id] == nil, let url = URL(string: PodcastService.secure(episode.url)),
               let data = try? JSONEncoder().encode(Job(episode: episode, show: show)) else { return }
         progress[episode.id] = 0
+        run(url, String(decoding: data, as: UTF8.self), in: session)
+    }
+
+    private func run(_ url: URL, _ description: String, in session: URLSession) {
         let task = session.downloadTask(with: url)
-        task.taskDescription = String(decoding: data, as: UTF8.self)
+        task.taskDescription = description
         task.resume()
     }
 
     func cancel(_ id: String) {
         progress[id] = nil
-        session.getAllTasks { tasks in
-            for task in tasks where Self.job(task.taskDescription)?.episode.id == id { task.cancel() }
+        for session in [session!, direct!] {
+            session.getAllTasks { tasks in
+                for task in tasks where Self.job(task.taskDescription)?.episode.id == id { task.cancel() }
+            }
         }
     }
 
@@ -112,11 +121,26 @@ extension EpisodeDownloads: URLSessionDownloadDelegate {
         }
     }
 
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                                newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        var next = request
+        next.url = request.url.flatMap { URL(string: PodcastService.secure($0.absoluteString)) }
+        completionHandler(next)
+    }
+
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let error, let job = Self.job(task.taskDescription) else { return }
+        guard let error, let description = task.taskDescription, let job = Self.job(description) else { return }
+        let code = (error as? URLError)?.code
+        let inBackground = session.configuration.identifier != nil
+        let url = task.originalRequest?.url
         MainActor.assumeIsolated {
+            if inBackground, let url, progress[job.episode.id] != nil,
+               code != .cancelled, code != .notConnectedToInternet, code != .networkConnectionLost {
+                run(url, description, in: direct)
+                return
+            }
             progress[job.episode.id] = nil
-            if (error as? URLError)?.code != .cancelled {
+            if code != .cancelled {
                 Library.shared.message = "“\(job.episode.title)” indirilemedi: \(error.localizedDescription)"
             }
         }
