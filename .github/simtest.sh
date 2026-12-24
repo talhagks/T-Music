@@ -25,6 +25,15 @@ PREP=$!
 python3 - <<'P'
 q='TMusic/LibraryView.swift';t=open(q).read();t=t.replace('State private var section = Section.songs','State private var section = Section.albums')
 if __import__('os').environ['DEVICE']=='iPad': open(q,'w').write(t)
+w='TMusic/EpisodeDownloads.swift';t=open(w).read()
+def note(anchor,code):
+    global t
+    assert t.count(anchor)==1,anchor
+    t=t.replace(anchor,anchor+code)
+F='.write(to: URL.documentsDirectory.appending(path: "%s"), atomically: true, encoding: .utf8)\n'
+note('        let inBackground = session.configuration.identifier != nil\n','        try? "bg=\\(inBackground) \\(error as NSError)"'+F%'err.txt')
+note('        guard let job = Self.job(downloadTask.taskDescription) else { return }\n','        try? "finished bg=\\(session.configuration.identifier != nil) \\((downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0)"'+F%'fin.txt')
+open(w,'w').write(t)
 p='TMusic/TMusicApp.swift';s=open(p).read()
 s=s.replace("        .onOpenURL","""        .task {
             func log(_ t: String) {
@@ -66,7 +75,8 @@ s=s.replace("        .onOpenURL","""        .task {
 if __import__('os').environ['DEVICE']=='iPhone': s=s.replace('NavigationStack { PlaylistsView() }','NavigationStack { if let a = library.albums().first { GroupView(group: a) } }')
 open(p,'w').write(s)
 P
-xcodebuild -project TMusic.xcodeproj -target TMusic -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | sed "s/^/::error::/"; tail -30 build.log; exit 1; }
+SIGN="CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual"; [ "$DEVICE" = iPad ] && SIGN="CODE_SIGNING_ALLOWED=NO"
+xcodebuild -project TMusic.xcodeproj -target TMusic -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 SYMROOT="$PWD/build" $SIGN build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | sed "s/^/::error::/"; tail -30 build.log; exit 1; }
 grep "warning:" build.log | sort -u || true
 wait $PREP || { cat prep.log; exit 1; }
 for d in $DEVICE; do
@@ -83,6 +93,7 @@ for d in $DEVICE; do
     if [ "${n:-0}" -gt $seen ]; then seen=$((seen+1)); xcrun simctl io $id screenshot shots/$d-1$seen.png >/dev/null 2>&1; fi
     grep -q "^DONE" "$docs/log.txt" 2>/dev/null && break; sleep 0.3
   done
+  for f in err fin; do [ -f "$docs/$f.txt" ] && echo "$f: $(tr '\n' ' ' < "$docs/$f.txt" | cut -c1-900)" >> "$docs/log.txt"; done
   echo "=== $d"; cat "$docs/log.txt"
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"
   xcrun simctl shutdown $id
