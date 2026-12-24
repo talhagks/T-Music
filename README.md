@@ -33,6 +33,8 @@ yeniden derlemen gerekir.
   Spotify, Apple Music ve YouTube gibi siteler dosya vermediği için desteklenmez.
 - **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
   Apple Music aboneliğiyle inen şarkılar şifreli olduğu için eklenemez.
+- **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
+  Bölümler arka planda iner. Ücretli abonelik bölümleri desteklenmez.
 
 Videolar Podcast bölümüne girer. MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
 Uygulamayı silersen içindeki dosyalar da silinir; yeni sürümü eskisinin üstüne kur.

@@ -21,6 +21,8 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var position: Double = 0
     var finished = false
     var lastPlayed: Date?
+    /// İnternetten indirilen podcast bölümünün kimliği.
+    var episode: String?
 
     var progress: Double { duration > 0 ? min(1, position / duration) : 0 }
     var inProgress: Bool { kind == .podcast && !finished && position > 5 }

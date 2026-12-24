@@ -10,6 +10,7 @@ final class Dialogs {
     var deleting: MediaItem?
     var album: AlbumDraft?
     var purchases = false
+    var findPodcast: PodcastQuery?
     var picking = false
     private(set) var pickingKind = MediaKind.music
 
@@ -17,6 +18,11 @@ final class Dialogs {
         pickingKind = kind
         picking = true
     }
+}
+
+struct PodcastQuery: Identifiable {
+    let id = UUID()
+    var text = ""
 }
 
 /// Pencereleri gösterir. Tam ekran oynatıcı açıkken onları oynatıcı gösterir (`active`).
@@ -30,6 +36,9 @@ struct DialogHost: ViewModifier {
             .sheet(item: Binding(get: { active ? dialogs.editing : nil }, set: { dialogs.editing = $0 })) { EditView(item: $0) }
             .sheet(item: Binding(get: { active ? dialogs.album : nil }, set: { dialogs.album = $0 })) {
                 AlbumEditor(draft: $0).modifier(MessageAlert(active: true))
+            }
+            .sheet(item: Binding(get: { active ? dialogs.findPodcast : nil }, set: { dialogs.findPodcast = $0 })) {
+                FindPodcastView(text: $0.text).modifier(MessageAlert(active: true))
             }
             .sheet(isPresented: Binding(get: { active && dialogs.purchases }, set: { dialogs.purchases = $0 })) {
                 PurchasesView().modifier(MessageAlert(active: true))
@@ -55,7 +64,7 @@ struct DialogHost: ViewModifier {
             }
             .background {
                 // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
-                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases))
+                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases && dialogs.findPodcast == nil))
             }
     }
 }

@@ -8,8 +8,11 @@ struct TMusicApp: App {
                 .environment(Library.shared)
                 .environment(Player.shared)
                 .environment(Dialogs.shared)
+                .environment(EpisodeDownloads.shared)
                 .environment(\.locale, Locale(identifier: "tr"))
         }
+        // Uygulama kapalıyken biten indirmeleri kitaplığa ekle.
+        .backgroundTask(.urlSession(EpisodeDownloads.sessionID)) { _ = await EpisodeDownloads.shared }
     }
 }
 

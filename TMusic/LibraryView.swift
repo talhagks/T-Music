@@ -237,10 +237,10 @@ struct PodcastsView: View {
     var body: some View {
         let list = library.list(.podcast, search: search, sort: sort)
         Group {
-            if !list.isEmpty {
+            if !list.isEmpty || (search.isEmpty && !library.shows.isEmpty) {
                 content(list)
             } else if search.isEmpty {
-                EmptyLibrary(title: "Henüz podcast yok", text: "Dosyalar uygulamasından video veya ses podcast’lerini seç.", kinds: [.podcast])
+                EmptyLibrary(title: "Henüz podcast yok", text: "Podcast ara ya da Dosyalar’dan video ve ses ekle.", kinds: [.podcast])
             } else {
                 ContentUnavailableView.search(text: search)
             }
@@ -257,12 +257,37 @@ struct PodcastsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if let recent = library.continuing.first, search.isEmpty { hero(recent, list) }
+                if search.isEmpty, !library.shows.isEmpty { followed }
+                if list.isEmpty {
+                    Text("Bir podcast’e dokunup dinlemek istediğin bölümü indir.").foregroundStyle(.secondary)
+                } else if !library.shows.isEmpty {
+                    Text("İndirilenler").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 20, alignment: .top)], spacing: 28) {
                     ForEach(list) { PodcastCard(item: $0, list: list) }
                 }
             }
             .padding()
         }
+    }
+
+    private var followed: some View {
+        Shelf(title: "Takip ettiklerin") {
+            ForEach(library.shows) { show in
+                NavigationLink { ShowView(show: show) } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        RemoteArt(address: show.art).frame(width: 140, height: 140)
+                        Text(show.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                    }
+                    .frame(width: 140).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Takibi bırak", systemImage: "minus.circle", role: .destructive) { library.shows.removeAll { $0.feed == show.feed } }
+                }
+            }
+        }
+        .padding(.horizontal, -16)
     }
 
     private func hero(_ item: MediaItem, _ list: [MediaItem]) -> some View {

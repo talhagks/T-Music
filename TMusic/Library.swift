@@ -12,6 +12,8 @@ final class Library {
 
     private(set) var items: [MediaItem] = []
     var playlists: [Playlist] = [] { didSet { save() } }
+    /// Takip edilen podcast'ler.
+    var shows: [Show] = [] { didSet { save() } }
     private(set) var isImporting = false
     var message: String?
     /// Kapak değişince artar; kapak gösteren görünümler yenilenir.
@@ -32,6 +34,7 @@ final class Library {
     private struct Stored: Codable {
         var items: [MediaItem]
         var playlists: [Playlist]
+        var shows: [Show]?
     }
 
     private init() {
@@ -40,6 +43,7 @@ final class Library {
             if let stored = try? JSONDecoder().decode(Stored.self, from: data) {
                 items = stored.items
                 playlists = stored.playlists
+                shows = stored.shows ?? []
             } else {
                 // Bozuk dizinin üzerine yazmadan önce bir kopyasını sakla.
                 try? data.write(to: Self.support.appending(path: "library-bozuk.json"))
@@ -51,7 +55,7 @@ final class Library {
     func save() {
         guard ready else { return }
         do {
-            let data = try JSONEncoder().encode(Stored(items: items, playlists: playlists))
+            let data = try JSONEncoder().encode(Stored(items: items, playlists: playlists, shows: shows))
             // Ekran kilitliyken çalan podcast'in konumu da kaydedilebilsin.
             try data.write(to: Self.index, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
@@ -204,15 +208,17 @@ final class Library {
         }
         save()
         guard let cover else { return Player.shared.updateNowPlaying() }
-        Task {
-            await Self.saveArt(cover, for: Array(songs))
-            for id in songs {
-                artCache.removeObject(forKey: id.uuidString as NSString)
-                tints[id] = nil
-            }
-            artVersion += 1
-            Player.shared.updateNowPlaying()
+        Task { await setArt(cover, for: Array(songs)) }
+    }
+
+    func setArt(_ cover: UIImage, for ids: [UUID]) async {
+        await Self.saveArt(cover, for: ids)
+        for id in ids {
+            artCache.removeObject(forKey: id.uuidString as NSString)
+            tints[id] = nil
         }
+        artVersion += 1
+        Player.shared.updateNowPlaying()
     }
 
     // MARK: Dosya ekleme

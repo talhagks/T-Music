@@ -244,14 +244,18 @@ struct AddButton: ToolbarContent {
             if importing {
                 ProgressView().accessibilityLabel("Dosyalar ekleniyor")
             } else if kind == .podcast {
-                Button("Podcast ekle", systemImage: "plus") { Dialogs.shared.pick(.podcast) }
+                Menu("Ekle", systemImage: "plus") {
+                    Button("Podcast ara veya bağlantı yapıştır", systemImage: "magnifyingglass") { Dialogs.shared.findPodcast = PodcastQuery() }
+                    Button("Dosyalar’dan ekle", systemImage: "folder") { Dialogs.shared.pick(.podcast) }
+                }
             } else {
                 Menu("Ekle", systemImage: "plus") {
                     Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
-                    Button("Podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
+                    Button("Podcast ara veya bağlantı yapıştır", systemImage: "magnifyingglass") { Dialogs.shared.findPodcast = PodcastQuery() }
+                    Button("Dosyalar’dan podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
                 }
             }
         }
@@ -292,6 +296,9 @@ struct EmptyLibrary: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                if kinds.contains(.podcast) {
+                    Button("Podcast ara", systemImage: "magnifyingglass") { dialogs.findPodcast = PodcastQuery() }.font(.headline)
                 }
             }
         }
