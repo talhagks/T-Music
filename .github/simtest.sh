@@ -44,6 +44,7 @@ grep "warning:" build.log | sort -u || true
 for d in $DEVICE; do
   id=$(xcrun simctl list devices available | grep "$d" | grep -oE '[0-9A-F-]{36}' | head -1)
   xcrun simctl boot $id; xcrun simctl bootstatus $id >/dev/null
+  [ "$d" = iPad ] && xcrun simctl ui $id appearance dark
   xcrun simctl install $id build/Debug-iphonesimulator/TMusic.app
   xcrun simctl launch $id com.talhagks.tmusic; sleep 6; xcrun simctl io $id screenshot shots/$d-00.png
   xcrun simctl terminate $id com.talhagks.tmusic
