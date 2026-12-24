@@ -1,5 +1,10 @@
 set -eo pipefail
 mkdir -p shots media
+gem list xcodeproj; gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj -N
+ruby -e 'require "xcodeproj"; p=Xcodeproj::Project.open("TMusic.xcodeproj"); p.targets.each{|t| t.build_configurations.each{|c| c.build_settings["CODE_SIGN_STYLE"]="Manual"}}; p.save; puts "::notice::GEM OK"'
+xcodebuild -project TMusic.xcodeproj -scheme TMusic -configuration Release -destination generic/platform=iOS -archivePath build/a.xcarchive CODE_SIGNING_ALLOWED=NO archive > ar.log 2>&1 || { grep -E "error:" ar.log | sort -u | head -9 | sed "s/^/::error::/"; tail -20 ar.log; exit 1; }
+echo "::notice::ARCHIVE $(ls build/a.xcarchive/Products/Applications)"; plutil -p build/a.xcarchive/Products/Applications/TMusic.app/Info.plist
+git checkout TMusic.xcodeproj
 which ffmpeg || brew install -q ffmpeg
 ffmpeg -v error -f lavfi -i "sine=330:d=40" -metadata title="Gece Yolu" -metadata artist="Şule Işık" media/a.mp3
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
