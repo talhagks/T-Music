@@ -118,12 +118,13 @@ struct TrackRow: View {
     @Environment(Player.self) private var player
     let item: MediaItem
     let list: [MediaItem]
+    var album = false
 
     var body: some View {
         let isCurrent = player.currentID == item.id
         HStack(spacing: 4) {
             Button {
-                if isCurrent { player.showPlayer = true } else { player.play(item, from: list) }
+                if isCurrent { player.showPlayer = true } else { player.play(item, from: list, album: album) }
             } label: {
                 HStack(spacing: 12) {
                     Artwork(item: item, radius: 6)
@@ -165,13 +166,14 @@ struct TrackRow: View {
 struct PlayButtons: View {
     @Environment(Player.self) private var player
     let items: [MediaItem]
+    var album = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Button { player.playAll(items, shuffled: false) } label: {
-                label("Çal", "play.fill").foregroundStyle(.white).background(Color("Brand"), in: Capsule())
+            Button { player.playAll(items, shuffled: false, album: album) } label: {
+                label(album ? "Plağı çal" : "Çal", album ? "opticaldisc" : "play.fill").foregroundStyle(.white).background(Color("Brand"), in: Capsule())
             }
-            Button { player.playAll(items, shuffled: true) } label: {
+            Button { player.playAll(items, shuffled: true, album: album) } label: {
                 label("Karışık", "shuffle").foregroundStyle(.primary).background(Color(.secondarySystemFill), in: Capsule())
             }
         }

@@ -112,6 +112,10 @@ struct NowPlayingView: View {
             Spacer()
             Text(item.album.isEmpty ? "Şimdi çalıyor" : item.album).font(.subheadline.weight(.semibold)).lineLimit(1)
             Spacer()
+            if !item.isVideo {
+                Button { player.vinyl.toggle() } label: { icon(player.vinyl ? "photo" : "opticaldisc") }
+                    .accessibilityLabel(player.vinyl ? "Kapağı göster" : "Pikabı göster")
+            }
             RoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay")
         }
         .padding(.horizontal, 12)
@@ -123,6 +127,12 @@ struct NowPlayingView: View {
         if item.isVideo {
             VideoView(player: player.av).aspectRatio(16 / 9, contentMode: .fit)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+        } else if player.vinyl {
+            Turntable(item: item)
+                .frame(maxWidth: 620, maxHeight: 620)
+                .shadow(color: .black.opacity(0.35), radius: 28, y: 16)
+                .padding(.vertical, 12)
+                .gesture(pullDown)
         } else {
             Artwork(item: item, radius: 18).aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 560, maxHeight: 560)

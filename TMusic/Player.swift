@@ -20,6 +20,10 @@ final class Player {
     private(set) var speed = UserDefaults.standard.object(forKey: "speed") as? Float ?? 1
     var sleep: Sleep = .off
     var showPlayer = false
+    /// Sıra bir albümden mi geldi; pikapta iğne bütün albüm boyunca ilerler.
+    private(set) var fromAlbum = false
+    /// Oynatıcıda kapak yerine pikap gösterilsin mi.
+    var vinyl = false
 
     @ObservationIgnored let av = AVPlayer()
     @ObservationIgnored private var original: [UUID] = []
@@ -70,7 +74,9 @@ final class Player {
 
     // MARK: Çalma
 
-    func play(_ item: MediaItem, from list: [MediaItem]) {
+    func play(_ item: MediaItem, from list: [MediaItem], album: Bool = false) {
+        fromAlbum = album
+        vinyl = album
         original = list.map(\.id)
         queue = original
         if shuffle { queue = [item.id] + original.filter { $0 != item.id }.shuffled() }
@@ -84,10 +90,34 @@ final class Player {
         if wasCurrent || item.kind == .podcast { showPlayer = true }
     }
 
-    func playAll(_ list: [MediaItem], shuffled: Bool) {
+    func playAll(_ list: [MediaItem], shuffled: Bool, album: Bool = false) {
         setShuffle(shuffled)
-        if let first = shuffled ? list.randomElement() : list.first { play(first, from: list) }
+        guard let first = shuffled ? list.randomElement() : list.first else { return }
+        play(first, from: list, album: album)
+        if album { showPlayer = true }
     }
+
+    /// İğnenin plaktaki yeri, 0 (dış) ... 1 (iç).
+    var recordProgress: Double {
+        let now = duration > 0 ? min(1, time / duration) : 0
+        guard fromAlbum, let index else { return now }
+        let lengths = queueLengths
+        let total = lengths.reduce(0, +)
+        guard total > 0 else { return now }
+        return min(1, (lengths[..<index].reduce(0, +) + lengths[index] * now) / total)
+    }
+
+    /// Plakta parça aralarının yeri.
+    var recordGaps: [Double] {
+        guard fromAlbum, queue.count > 1 else { return [] }
+        let lengths = queueLengths
+        let total = lengths.reduce(0, +)
+        guard total > 0 else { return [] }
+        var sum = 0.0
+        return lengths.dropLast().map { sum += $0; return sum / total }
+    }
+
+    private var queueLengths: [Double] { queue.map { library.item($0)?.duration ?? 0 } }
 
     func jump(to id: UUID) { load(id) }
 

@@ -35,7 +35,11 @@ s=s.replace("        .onOpenURL","""        .task {
             log("music t=\\(player.time) playing=\\(player.isPlaying) next=\\(player.upNext.count)")
             player.seek(to: player.duration - 2); await nap(6)
             log("autoadvance=\\(player.currentID == music.last?.id && music.count > 1) t=\\(player.time)")
-            player.showPlayer = true; await nap(8)
+            player.showPlayer = true; await nap(3)
+            let disc = library.albums().first { $0.items.count > 1 }!
+            player.play(disc.items[0], from: disc.items, album: true); await nap(5)
+            log("record=\\(player.recordProgress) gaps=\\(player.recordGaps)")
+            player.next(); player.seek(to: 36); await nap(3); log("record=\\(player.recordProgress)"); player.pause(); await nap(3)
             player.showPlayer = false; await nap(1)
             player.setSpeed(1.5)
             player.play(pod, from: [pod]); player.seek(to: 40); await nap(4)
@@ -58,7 +62,8 @@ s=s.replace("        .onOpenURL","""        .task {
             log("finished=\\(library.item(pod.id)!.finished) playing=\\(player.isPlaying) msg=\\(library.message ?? "-")")
             log("DONE")
         }
-        .onOpenURL""");open(p,'w').write(s)
+        .onOpenURL""");if __import__('os').environ['DEVICE']=='iPhone': s=s.replace('NavigationStack { PlaylistsView() }','NavigationStack { if let a = library.albums().first { GroupView(group: a) } }')
+open(p,'w').write(s)
 P
 xcodebuild -project TMusic.xcodeproj -target TMusic -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO ARCHS=arm64 SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -9 | sed "s/^/::error::/"; tail -30 build.log; exit 1; }
 grep "warning:" build.log | sort -u || true
@@ -72,7 +77,7 @@ for d in $DEVICE; do
   docs=$(xcrun simctl get_app_container $id com.talhagks.tmusic data)/Documents
   rm -f "$docs/log.txt"; cp media/* "$docs/"
   xcrun simctl launch $id com.talhagks.tmusic
-  for i in $(seq 10 55); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
+  for i in $(seq 10 62); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
   for i in $(seq 30); do grep -q -E "DONE|EKSIK" "$docs/log.txt" && break; sleep 2; done
   echo "=== $d"; cat "$docs/log.txt"
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"

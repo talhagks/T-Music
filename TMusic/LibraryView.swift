@@ -149,8 +149,10 @@ struct GroupView: View {
 
     var body: some View {
         let live = current
-        TracksPage(title: live.title, subtitle: group.isArtist ? "Sanatçı" : live.subtitle, items: live.items) {
-            if let first = live.items.first { Artwork(item: first, radius: group.isArtist ? 400 : 12) }
+        TracksPage(title: live.title, subtitle: group.isArtist ? "Sanatçı" : live.subtitle, items: live.items, album: !group.isArtist) {
+            if let first = live.items.first {
+                if group.isArtist { Artwork(item: first, radius: 400) } else { Sleeve(item: first, ids: live.items.map(\.id)) }
+            }
         }
         .toolbar {
             if !group.isArtist {
@@ -180,6 +182,7 @@ struct TracksPage<Cover: View>: View {
     let title: String
     let subtitle: String
     let items: [MediaItem]
+    var album = false
     var remove: ((IndexSet) -> Void)?
     var move: ((IndexSet, Int) -> Void)?
     @ViewBuilder let cover: Cover
@@ -194,13 +197,13 @@ struct TracksPage<Cover: View>: View {
                     Text(subtitle).foregroundStyle(.secondary)
                     Text("\(items.count) parça, \(lengthText)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                PlayButtons(items: items)
+                PlayButtons(items: items, album: album)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
-            ForEach(items) { TrackRow(item: $0, list: items).listRowBackground(Color.clear) }
+            ForEach(items) { TrackRow(item: $0, list: items, album: album).listRowBackground(Color.clear) }
                 .onDelete(perform: remove)
                 .onMove(perform: move)
             if items.isEmpty {
