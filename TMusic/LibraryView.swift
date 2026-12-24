@@ -72,11 +72,25 @@ struct MusicView: View {
         .overlay { if list.isEmpty { ContentUnavailableView.search(text: search) } }
     }
 
+    private var newAlbum: some View {
+        Button { dialogs.album = AlbumDraft() } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(.secondarySystemFill))
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay { Image(systemName: "plus").font(.largeTitle).foregroundStyle(.secondary) }
+                Text("Yeni albüm").font(.subheadline.weight(.medium))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func groups(_ list: [MediaGroup]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 chips
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 18, alignment: .top)], spacing: 24) {
+                    if section == .albums, search.isEmpty { newAlbum }
                     ForEach(list) { GroupLink(group: $0) }
                 }
             }
@@ -84,11 +98,11 @@ struct MusicView: View {
         }
         .overlay {
             if list.isEmpty {
-                if search.isEmpty {
-                    ContentUnavailableView(section == .albums ? "Albüm bilgisi yok" : "Sanatçı bilgisi yok", systemImage: "music.mic",
-                                           description: Text("Şarkının üç nokta menüsünden Düzenle’ye basıp ekleyebilirsin."))
-                } else {
+                if !search.isEmpty {
                     ContentUnavailableView.search(text: search)
+                } else if section == .artists {
+                    ContentUnavailableView("Sanatçı bilgisi yok", systemImage: "music.mic",
+                                           description: Text("Şarkının üç nokta menüsünden Düzenle’ye basıp ekleyebilirsin."))
                 }
             }
         }
@@ -130,13 +144,33 @@ struct GroupLink: View {
 /// Albüm ya da sanatçı sayfası. Parçalar güncel kalsın diye kitaplıktan yeniden okunur.
 struct GroupView: View {
     @Environment(Library.self) private var library
+    @Environment(Dialogs.self) private var dialogs
     let group: MediaGroup
 
     var body: some View {
-        let items = group.items.compactMap { library.item($0.id) }
-        TracksPage(title: group.title, subtitle: group.isArtist ? "Sanatçı" : group.subtitle, items: items) {
-            if let first = items.first { Artwork(item: first, radius: group.isArtist ? 400 : 12) }
+        let live = current
+        TracksPage(title: live.title, subtitle: group.isArtist ? "Sanatçı" : live.subtitle, items: live.items) {
+            if let first = live.items.first { Artwork(item: first, radius: group.isArtist ? 400 : 12) }
         }
+        .toolbar {
+            if !group.isArtist {
+                Button("Albümü düzenle", systemImage: "pencil") {
+                    let artists = Set(live.items.map(\.artist))
+                    dialogs.album = AlbumDraft(name: live.title, artist: artists.count == 1 ? artists.first! : "", songs: live.items.map(\.id))
+                }
+            }
+        }
+    }
+
+    /// Ad ya da şarkılar değişmiş olabilir: gruptaki parçaların bugünkü albümünü bul.
+    private var current: MediaGroup {
+        let all = group.isArtist ? library.artists() : library.albums()
+        if let same = all.first(where: { $0.id == group.id }) { return same }
+        let ids = Set(group.items.map(\.id))
+        if let renamed = all.first(where: { $0.items.contains { ids.contains($0.id) } }) { return renamed }
+        var empty = group
+        empty.items = []
+        return empty
     }
 }
 

@@ -14,6 +14,8 @@ final class Library {
     var playlists: [Playlist] = [] { didSet { save() } }
     private(set) var isImporting = false
     var message: String?
+    /// Kapak değişince artar; kapak gösteren görünümler yenilenir.
+    private var artVersion = 0
 
     nonisolated static let documents = URL.documentsDirectory
     nonisolated static let support = URL.applicationSupportDirectory
@@ -85,6 +87,7 @@ final class Library {
     func url(_ item: MediaItem) -> URL { Self.documents.appending(path: item.file) }
 
     func art(_ item: MediaItem) -> UIImage? {
+        _ = artVersion
         let key = item.id.uuidString as NSString
         if let image = artCache.object(forKey: key) { return image }
         guard let image = UIImage(contentsOfFile: Self.artURL(item.id).path) else { return nil }
@@ -189,10 +192,35 @@ final class Library {
         playlists[i].items.append(item.id)
     }
 
+    /// Albüm oluşturur ya da düzenler. `replacing`: albümün önceki şarkıları; seçimi kaldırılanlar albümden çıkar.
+    func saveAlbum(name: String, artist: String, songs: Set<UUID>, replacing: [UUID], cover: UIImage?) {
+        for i in items.indices {
+            if songs.contains(items[i].id) {
+                items[i].album = name
+                if !artist.isEmpty { items[i].artist = artist }
+            } else if replacing.contains(items[i].id) {
+                items[i].album = ""
+            }
+        }
+        save()
+        guard let cover else { return Player.shared.updateNowPlaying() }
+        Task {
+            await Self.saveArt(cover, for: Array(songs))
+            for id in songs {
+                artCache.removeObject(forKey: id.uuidString as NSString)
+                tints[id] = nil
+            }
+            artVersion += 1
+            Player.shared.updateNowPlaying()
+        }
+    }
+
     // MARK: Dosya ekleme
 
     /// `kind`: ses dosyaları hangi bölüme eklensin. Videolar her zaman podcast olur.
-    func importFiles(_ urls: [URL], as kind: MediaKind) async {
+    /// Klasör seçilirse içindeki bütün ses ve videolar eklenir. Eklenen parçaların kimliklerini döndürür.
+    @discardableResult
+    func importFiles(_ urls: [URL], as kind: MediaKind) async -> [UUID] {
         importsRunning += 1
         isImporting = true
         defer {
@@ -200,16 +228,39 @@ final class Library {
             isImporting = importsRunning > 0
         }
         var problems: [String] = []
+        var names: Set<String> = []
         for url in urls {
-            do {
-                let name = try await Task.detached { try Self.copyIn(url) }.value
-                kindHints[name] = kind
-            } catch {
-                problems.append("\(url.lastPathComponent): \(error.localizedDescription)")
+            let result = await Task.detached { Self.copyAll(url) }.value
+            for name in result.names {
+                names.insert(name)
+                if !items.contains(where: { $0.file == name }) { kindHints[name] = kind }
             }
+            problems += result.problems
         }
         await scan()
         if !problems.isEmpty { message = "Eklenemeyenler:\n" + problems.joined(separator: "\n") }
+        return items.filter { names.contains($0.file) }.map(\.id)
+    }
+
+    nonisolated private static func copyAll(_ source: URL) -> (names: [String], problems: [String]) {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        var files = [source]
+        if (try? source.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+            let found = FileManager.default.enumerator(at: source, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            files = (found?.allObjects as? [URL] ?? []).filter { isMedia($0.pathExtension) }
+            if files.isEmpty { return ([], ["\(source.lastPathComponent): klasörde ses ya da video yok"]) }
+        }
+        var names: [String] = [], problems: [String] = []
+        for file in files {
+            do { names.append(try copyIn(file)) } catch { problems.append("\(file.lastPathComponent): \(error.localizedDescription)") }
+        }
+        return (names, problems)
+    }
+
+    nonisolated private static func isMedia(_ ext: String) -> Bool {
+        guard let type = UTType(filenameExtension: ext) else { return false }
+        return type.conforms(to: .audio) || type.conforms(to: .movie)
     }
 
     nonisolated private static func copyIn(_ source: URL) throws -> String {
@@ -286,9 +337,7 @@ final class Library {
     nonisolated private static func mediaFiles() -> Set<String>? {
         guard let paths = try? FileManager.default.subpathsOfDirectory(atPath: documents.path) else { return nil }
         return Set(paths.filter { path in
-            guard !path.split(separator: "/").contains(where: { $0.hasPrefix(".") }),
-                  let type = UTType(filenameExtension: (path as NSString).pathExtension) else { return false }
-            return type.conforms(to: .audio) || type.conforms(to: .movie)
+            !path.split(separator: "/").contains { $0.hasPrefix(".") } && isMedia((path as NSString).pathExtension)
         })
     }
 
@@ -329,13 +378,19 @@ final class Library {
             let at = CMTime(seconds: min(item.duration * 0.1, 20), preferredTimescale: 600)
             if let frame = try? await generator.image(at: at).image { cover = UIImage(cgImage: frame) }
         }
-        if let cover, cover.size.width > 0, cover.size.height > 0 {
+        if let cover { await saveArt(cover, for: [item.id]) }
+        return item
+    }
+
+    nonisolated private static func saveArt(_ cover: UIImage, for ids: [UUID]) async {
+        if cover.size.width > 0, cover.size.height > 0 {
             let scale = min(1, 900 / max(cover.size.width, cover.size.height))
             let size = CGSize(width: cover.size.width * scale, height: cover.size.height * scale)
             let small = await cover.byPreparingThumbnail(ofSize: size) ?? cover
-            try? small.jpegData(compressionQuality: 0.85)?
-                .write(to: artURL(item.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            guard let data = small.jpegData(compressionQuality: 0.85) else { return }
+            for id in ids {
+                try? data.write(to: artURL(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
         }
-        return item
     }
 }

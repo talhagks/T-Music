@@ -15,6 +15,8 @@ X
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
 ffmpeg -v error -f lavfi -i "testsrc2=s=1280x720:d=90" -f lavfi -i "sine=220:d=90" -pix_fmt yuv420p -c:v h264_videotoolbox -b:v 2M "media/Teknoloji Sohbeti - Bölüm 1.mp4"
 python3 - <<'P'
+q='TMusic/LibraryView.swift';t=open(q).read();t=t.replace('State private var section = Section.songs','State private var section = Section.albums');
+if __import__('os').environ['DEVICE']=='iPad': open(q,'w').write(t)
 p='TMusic/TMusicApp.swift';s=open(p).read()
 s=s.replace("        .onOpenURL","""        .task {
             func log(_ t: String) {
@@ -41,7 +43,15 @@ s=s.replace("        .onOpenURL","""        .task {
             player.play(first, from: music); await nap(1)
             log("saved=\\(library.item(pod.id)!.position)")
             library.playlists = [Playlist(name: "Yol için", items: music.map(\\.id))]; library.update(first.id) { $0.favorite = true }
-            tab = .music; await nap(4); tab = .podcasts; await nap(4); tab = .playlists; await nap(4)
+            let songs = library.items.filter { $0.album == "Pencere" || $0.title == "Çığlık" }
+            library.saveAlbum(name: "Kış Albümü", artist: "", songs: Set(songs.map(\\.id)), replacing: [], cover: library.art(songs.first { $0.album == "Pencere" }!))
+            await nap(1)
+            log("albums=" + library.albums().map { "\\($0.title):\\($0.items.count):\\($0.subtitle)" }.joined(separator: ","))
+            log("coverSet=\\(songs.allSatisfy { library.art($0) != nil })")
+            let folder = URL.temporaryDirectory.appending(path: "Klasor"); try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? FileManager.default.copyItem(at: library.url(first), to: folder.appending(path: "yeni.mp3"))
+            let got = await library.importFiles([folder], as: .music); log("folder=\\(got.count) msg=\\(library.message ?? "-")")
+            tab = .music; await nap(3); Dialogs.shared.album = AlbumDraft(name: "Kış Albümü", artist: "", songs: songs.map(\\.id)); await nap(4); Dialogs.shared.album = nil; await nap(1); tab = .podcasts; await nap(4); tab = .playlists; await nap(4)
             player.play(library.item(pod.id)!, from: [pod]); player.showPlayer = true; await nap(3)
             log("resumed t=\\(player.time)"); await nap(5)
             player.seek(to: 88); await nap(4)
@@ -62,7 +72,7 @@ for d in $DEVICE; do
   docs=$(xcrun simctl get_app_container $id com.talhagks.tmusic data)/Documents
   rm -f "$docs/log.txt"; cp media/* "$docs/"
   xcrun simctl launch $id com.talhagks.tmusic
-  for i in $(seq 10 45); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
+  for i in $(seq 10 55); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
   for i in $(seq 30); do grep -q -E "DONE|EKSIK" "$docs/log.txt" && break; sleep 2; done
   echo "=== $d"; cat "$docs/log.txt"
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"

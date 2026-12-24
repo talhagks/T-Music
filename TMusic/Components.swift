@@ -240,8 +240,14 @@ struct AddButton: ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if importing {
                 ProgressView().accessibilityLabel("Dosyalar ekleniyor")
+            } else if kind == .podcast {
+                Button("Podcast ekle", systemImage: "plus") { Dialogs.shared.pick(.podcast) }
             } else {
-                Button("Dosya ekle", systemImage: "plus") { Dialogs.shared.pick(kind) }
+                Menu("Ekle", systemImage: "plus") {
+                    Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
+                    Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
+                    Button("Podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
+                }
             }
         }
     }

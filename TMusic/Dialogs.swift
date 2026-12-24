@@ -8,6 +8,7 @@ final class Dialogs {
     static let shared = Dialogs()
     var editing: MediaItem?
     var deleting: MediaItem?
+    var album: AlbumDraft?
     var picking = false
     private(set) var pickingKind = MediaKind.music
 
@@ -26,6 +27,9 @@ struct DialogHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: Binding(get: { active ? dialogs.editing : nil }, set: { dialogs.editing = $0 })) { EditView(item: $0) }
+            .sheet(item: Binding(get: { active ? dialogs.album : nil }, set: { dialogs.album = $0 })) {
+                AlbumEditor(draft: $0).modifier(MessageAlert(active: true))
+            }
             .alert("Silinsin mi?", isPresented: Binding(
                 get: { active && dialogs.deleting != nil },
                 set: { if !$0 { dialogs.deleting = nil } }
@@ -36,7 +40,7 @@ struct DialogHost: ViewModifier {
                 Text("“\(item.title)” bu cihazdaki T-Music klasöründen silinecek.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
-                          allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { result in
+                          allowedContentTypes: [.audio, .movie, .folder], allowsMultipleSelection: true) { result in
                 switch result {
                 case .success(let urls):
                     let kind = dialogs.pickingKind
@@ -47,15 +51,24 @@ struct DialogHost: ViewModifier {
             }
             .background {
                 // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
-                Color.clear.alert("T-Music", isPresented: Binding(
-                    get: { active && library.message != nil },
-                    set: { if !$0 { library.message = nil } }
-                )) {
-                    Button("Tamam", role: .cancel) {}
-                } message: {
-                    Text(library.message ?? "")
-                }
+                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil))
             }
+    }
+}
+
+struct MessageAlert: ViewModifier {
+    @Environment(Library.self) private var library
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("T-Music", isPresented: Binding(
+            get: { active && library.message != nil },
+            set: { if !$0 { library.message = nil } }
+        )) {
+            Button("Tamam", role: .cancel) {}
+        } message: {
+            Text(library.message ?? "")
+        }
     }
 }
 
