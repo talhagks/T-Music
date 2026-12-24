@@ -4,6 +4,8 @@
 <dict>
 	<key>UIBackgroundModes</key>
 	<array><string>audio</string></array>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>iTunes Store’dan satın aldığın şarkıları T-Music’e eklemek için.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

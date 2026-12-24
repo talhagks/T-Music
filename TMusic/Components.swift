@@ -250,6 +250,7 @@ struct AddButton: ToolbarContent {
                     Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
+                    Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
                     Button("Podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
                 }
             }

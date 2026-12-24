@@ -31,6 +31,8 @@ yeniden derlemen gerekir.
 - **+ > Albüm ekle**: ad, sanatçı, kapak ve şarkıları seçerek albüm oluştur.
 - **+ > Bağlantıdan albüm ekle**: archive.org albüm sayfası ya da doğrudan zip / MP3 bağlantısı.
   Spotify, Apple Music ve YouTube gibi siteler dosya vermediği için desteklenmez.
+- **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
+  Apple Music aboneliğiyle inen şarkılar şifreli olduğu için eklenemez.
 
 Videolar Podcast bölümüne girer. MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
 Uygulamayı silersen içindeki dosyalar da silinir; yeni sürümü eskisinin üstüne kur.

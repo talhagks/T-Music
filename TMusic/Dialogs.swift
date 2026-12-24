@@ -9,6 +9,7 @@ final class Dialogs {
     var editing: MediaItem?
     var deleting: MediaItem?
     var album: AlbumDraft?
+    var purchases = false
     var picking = false
     private(set) var pickingKind = MediaKind.music
 
@@ -29,6 +30,9 @@ struct DialogHost: ViewModifier {
             .sheet(item: Binding(get: { active ? dialogs.editing : nil }, set: { dialogs.editing = $0 })) { EditView(item: $0) }
             .sheet(item: Binding(get: { active ? dialogs.album : nil }, set: { dialogs.album = $0 })) {
                 AlbumEditor(draft: $0).modifier(MessageAlert(active: true))
+            }
+            .sheet(isPresented: Binding(get: { active && dialogs.purchases }, set: { dialogs.purchases = $0 })) {
+                PurchasesView().modifier(MessageAlert(active: true))
             }
             .alert("Silinsin mi?", isPresented: Binding(
                 get: { active && dialogs.deleting != nil },
@@ -51,7 +55,7 @@ struct DialogHost: ViewModifier {
             }
             .background {
                 // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
-                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil))
+                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases))
             }
     }
 }
