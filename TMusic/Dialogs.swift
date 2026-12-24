@@ -1,0 +1,100 @@
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Uygulamanın her yerinden açılan pencereler.
+@MainActor @Observable
+final class Dialogs {
+    static let shared = Dialogs()
+    var editing: MediaItem?
+    var deleting: MediaItem?
+    var picking = false
+    private(set) var pickingKind = MediaKind.music
+
+    func pick(_ kind: MediaKind) {
+        pickingKind = kind
+        picking = true
+    }
+}
+
+/// Pencereleri gösterir. Tam ekran oynatıcı açıkken onları oynatıcı gösterir (`active`).
+struct DialogHost: ViewModifier {
+    @Environment(Library.self) private var library
+    @Environment(Dialogs.self) private var dialogs
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: Binding(get: { active ? dialogs.editing : nil }, set: { dialogs.editing = $0 })) { EditView(item: $0) }
+            .alert("Silinsin mi?", isPresented: Binding(
+                get: { active && dialogs.deleting != nil },
+                set: { if !$0 { dialogs.deleting = nil } }
+            ), presenting: dialogs.deleting) { item in
+                Button("Sil", role: .destructive) { library.delete(item) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { item in
+                Text("“\(item.title)” bu cihazdaki T-Music klasöründen silinecek.")
+            }
+            .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
+                          allowedContentTypes: [.audio, .movie], allowsMultipleSelection: true) { result in
+                switch result {
+                case .success(let urls):
+                    let kind = dialogs.pickingKind
+                    Task { await library.importFiles(urls, as: kind) }
+                case .failure(let error):
+                    library.message = error.localizedDescription
+                }
+            }
+            .background {
+                // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
+                Color.clear.alert("T-Music", isPresented: Binding(
+                    get: { active && library.message != nil },
+                    set: { if !$0 { library.message = nil } }
+                )) {
+                    Button("Tamam", role: .cancel) {}
+                } message: {
+                    Text(library.message ?? "")
+                }
+            }
+    }
+}
+
+struct EditView: View {
+    @Environment(Library.self) private var library
+    @Environment(Player.self) private var player
+    @Environment(\.dismiss) private var dismiss
+    @State var item: MediaItem
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Ad", text: $item.title)
+                TextField(item.kind == .music ? "Sanatçı" : "Program", text: $item.artist)
+                TextField("Albüm", text: $item.album)
+                Picker("Bölüm", selection: $item.kind) {
+                    ForEach(MediaKind.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            .navigationTitle("Düzenle")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Kaydet") {
+                        library.update(item.id) {
+                            $0.title = item.title
+                            $0.artist = item.artist
+                            $0.album = item.album
+                            $0.kind = item.kind
+                        }
+                        if player.currentID == item.id { player.applySpeed() }
+                        dismiss()
+                    }
+                    .disabled(item.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .tint(Color.accentColor)
+        .presentationDetents([.medium, .large])
+    }
+}

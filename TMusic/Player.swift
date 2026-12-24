@@ -77,6 +77,13 @@ final class Player {
         load(item.id)
     }
 
+    /// Karta dokunma: çalmıyorsa başlatır; podcast'te ya da zaten çalan parçada oynatıcıyı açar.
+    func open(_ item: MediaItem, from list: [MediaItem]) {
+        let wasCurrent = currentID == item.id
+        if !wasCurrent { play(item, from: list) }
+        if wasCurrent || item.kind == .podcast { showPlayer = true }
+    }
+
     func playAll(_ list: [MediaItem], shuffled: Bool) {
         setShuffle(shuffled)
         if let first = shuffled ? list.randomElement() : list.first { play(first, from: list) }

@@ -14,6 +14,8 @@ struct Artwork: View {
         (Color(red: 0.16, green: 0.42, blue: 0.52), Color(red: 0.98, green: 0.80, blue: 0.60)),
     ]
 
+    static func colors(_ item: MediaItem) -> (Color, Color) { palette[Int(item.id.uuid.0) % palette.count] }
+
     var body: some View {
         // Boyutu dışarısı belirler; resim taşarsa kırpılır.
         Color.clear
@@ -21,16 +23,19 @@ struct Artwork: View {
                 if let image = library.art(item) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    placeholder
+                    Record(colors: Self.colors(item))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityHidden(true)
     }
+}
 
-    private var placeholder: some View {
-        let colors = Self.palette[Int(item.id.uuid.0) % Self.palette.count]
-        return GeometryReader { geo in
+struct Record: View {
+    let colors: (Color, Color)
+
+    var body: some View {
+        GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
                 colors.0
@@ -49,12 +54,37 @@ struct Artwork: View {
     }
 }
 
+/// Liste kapağı: dört farklı parça varsa dörtlü, yoksa tek kapak.
+struct Mosaic: View {
+    let items: [MediaItem]
+    var radius: CGFloat = 10
+
+    var body: some View {
+        Group {
+            if items.count >= 4 {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) { Artwork(item: items[0], radius: 0); Artwork(item: items[1], radius: 0) }
+                    HStack(spacing: 0) { Artwork(item: items[2], radius: 0); Artwork(item: items[3], radius: 0) }
+                }
+            } else if let first = items.first {
+                Artwork(item: first, radius: 0)
+            } else {
+                ZStack {
+                    Color(.secondarySystemFill)
+                    Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 struct ItemActions: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
+    @Environment(Dialogs.self) private var dialogs
     let item: MediaItem
-    @Binding var editing: MediaItem?
-    @Binding var deleting: MediaItem?
 
     var body: some View {
         Button("Sıradaki olarak çal", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(item) }
@@ -78,66 +108,9 @@ struct ItemActions: View {
             }
         }
         ShareLink("Paylaş", item: library.url(item))
-        Button("Düzenle", systemImage: "pencil") { editing = item }
+        Button("Düzenle", systemImage: "pencil") { dialogs.editing = item }
         Divider()
-        Button("Sil", systemImage: "trash", role: .destructive) { deleting = item }
-    }
-}
-
-/// Düzenleme sayfası ve silme onayı.
-struct ItemDialogs: ViewModifier {
-    @Environment(Library.self) private var library
-    @Binding var editing: MediaItem?
-    @Binding var deleting: MediaItem?
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(item: $editing) { EditView(item: $0) }
-            .alert("Silinsin mi?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
-                Button("Sil", role: .destructive) { library.delete(item) }
-                Button("Vazgeç", role: .cancel) {}
-            } message: { item in
-                Text("“\(item.title)” bu cihazdaki T-Music klasöründen silinecek.")
-            }
-    }
-}
-
-struct EditView: View {
-    @Environment(Library.self) private var library
-    @Environment(Player.self) private var player
-    @Environment(\.dismiss) private var dismiss
-    @State var item: MediaItem
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Ad", text: $item.title)
-                TextField(item.kind == .music ? "Sanatçı" : "Program", text: $item.artist)
-                TextField("Albüm", text: $item.album)
-                Picker("Bölüm", selection: $item.kind) {
-                    ForEach(MediaKind.allCases) { Text($0.title).tag($0) }
-                }
-            }
-            .navigationTitle("Düzenle")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Kaydet") {
-                        library.update(item.id) {
-                            $0.title = item.title
-                            $0.artist = item.artist
-                            $0.album = item.album
-                            $0.kind = item.kind
-                        }
-                        if player.currentID == item.id { player.applySpeed() }
-                        dismiss()
-                    }
-                    .disabled(item.title.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
+        Button("Sil", systemImage: "trash", role: .destructive) { dialogs.deleting = item }
     }
 }
 
@@ -145,37 +118,179 @@ struct TrackRow: View {
     @Environment(Player.self) private var player
     let item: MediaItem
     let list: [MediaItem]
-    @Binding var editing: MediaItem?
-    @Binding var deleting: MediaItem?
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button { player.play(item, from: list) } label: {
+        let isCurrent = player.currentID == item.id
+        HStack(spacing: 4) {
+            Button {
+                if isCurrent { player.showPlayer = true } else { player.play(item, from: list) }
+            } label: {
                 HStack(spacing: 12) {
-                    Artwork(item: item, radius: 6).frame(width: 52, height: 52)
+                    Artwork(item: item, radius: 6)
+                        .frame(width: 50, height: 50)
+                        .overlay {
+                            if isCurrent {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(0.5))
+                                Image(systemName: "waveform").foregroundStyle(.white)
+                                    .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+                            }
+                        }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .fontWeight(.medium)
-                            .foregroundStyle(player.currentID == item.id ? Color.accentColor : .primary)
-                        Text(item.artist.isEmpty ? "Bilinmeyen sanatçı" : item.artist)
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text(item.title).foregroundStyle(isCurrent ? Color.accentColor : .primary)
+                        HStack(spacing: 5) {
+                            if item.favorite {
+                                Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Color.accentColor).accessibilityLabel("Favori")
+                            }
+                            Text(item.artist.isEmpty ? "Bilinmeyen sanatçı" : item.artist).foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
                     }
                     .lineLimit(1)
                     Spacer(minLength: 4)
-                    if item.favorite {
-                        Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint).accessibilityLabel("Favori")
-                    }
                     Text(timeText(item.duration)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Menu { ItemActions(item: item, editing: $editing, deleting: $deleting) } label: {
-                Image(systemName: "ellipsis").frame(width: 32, height: 44).contentShape(Rectangle())
+            Menu { ItemActions(item: item) } label: {
+                Image(systemName: "ellipsis").frame(width: 40, height: 44).contentShape(Rectangle())
             }
             .foregroundStyle(.secondary)
             .accessibilityLabel("\(item.title) seçenekleri")
         }
-        .contextMenu { ItemActions(item: item, editing: $editing, deleting: $deleting) }
+        .contextMenu { ItemActions(item: item) }
+    }
+}
+
+struct PlayButtons: View {
+    @Environment(Player.self) private var player
+    let items: [MediaItem]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { player.playAll(items, shuffled: false) } label: {
+                label("Çal", "play.fill").foregroundStyle(.white).background(Color("Brand"), in: Capsule())
+            }
+            Button { player.playAll(items, shuffled: true) } label: {
+                label("Karışık", "shuffle").foregroundStyle(.primary).background(Color(.secondarySystemFill), in: Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 460)
+        .disabled(items.isEmpty)
+        .opacity(items.isEmpty ? 0.4 : 1)
+    }
+
+    private func label(_ text: String, _ icon: String) -> some View {
+        HStack(spacing: 8) { Image(systemName: icon); Text(text) }
+            .font(.headline).frame(maxWidth: .infinity, minHeight: 50).contentShape(Capsule())
+    }
+}
+
+/// Yatay kayan kapak sırası.
+struct Shelf<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 16) { content }
+                    .scrollTargetLayout()
+                    .padding(.horizontal)
+            }
+            .scrollTargetBehavior(.viewAligned)
+        }
+    }
+}
+
+struct ShelfCard: View {
+    @Environment(Player.self) private var player
+    let item: MediaItem
+    let list: [MediaItem]
+
+    var body: some View {
+        let width: CGFloat = item.isVideo ? 260 : 156
+        Button { player.open(item, from: list) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Artwork(item: item, radius: 10)
+                    .frame(width: width, height: item.isVideo ? width * 9 / 16 : width)
+                    .overlay(alignment: .bottom) {
+                        if item.inProgress { ProgressView(value: item.progress).tint(.white).padding(10) }
+                    }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.subheadline.weight(.medium))
+                    Text(item.artist.isEmpty ? item.kind.title : item.artist).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+            }
+            .frame(width: width, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu { ItemActions(item: item) }
+    }
+}
+
+struct AddButton: ToolbarContent {
+    let kind: MediaKind
+    let importing: Bool
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if importing {
+                ProgressView().accessibilityLabel("Dosyalar ekleniyor")
+            } else {
+                Button("Dosya ekle", systemImage: "plus") { Dialogs.shared.pick(kind) }
+            }
+        }
+    }
+}
+
+/// Boş kitaplık: üst üste binen plak kapakları ve ekleme düğmeleri.
+struct EmptyLibrary: View {
+    @Environment(Library.self) private var library
+    @Environment(Dialogs.self) private var dialogs
+    let title: String
+    let text: String
+    let kinds: [MediaKind]
+
+    var body: some View {
+        VStack(spacing: 28) {
+            ZStack {
+                cover(Color(red: 0.16, green: 0.42, blue: 0.52), Color(red: 0.98, green: 0.80, blue: 0.60), 130).rotationEffect(.degrees(-12)).offset(x: -82, y: 12)
+                cover(Color(red: 0.97, green: 0.71, blue: 0.20), Color(red: 0.52, green: 0.12, blue: 0.16), 130).rotationEffect(.degrees(12)).offset(x: 82, y: 12)
+                cover(Color(red: 0.84, green: 0.23, blue: 0.13), Color(red: 1.0, green: 0.80, blue: 0.82), 164)
+            }
+            .frame(height: 190)
+            .accessibilityHidden(true)
+            VStack(spacing: 6) {
+                Text(title).font(.title2.bold())
+                Text(text).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            if library.isImporting {
+                ProgressView("Dosyalar ekleniyor").frame(minHeight: 50)
+            } else {
+                HStack(spacing: 12) {
+                    ForEach(kinds) { kind in
+                        Button { dialogs.pick(kind) } label: {
+                            Text("\(kind.title) ekle").font(.headline).padding(.horizontal, 24).frame(minHeight: 50)
+                                .foregroundStyle(kind == kinds.first ? Color.white : Color.primary)
+                                .background(kind == kinds.first ? Color("Brand") : Color(.secondarySystemFill), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func cover(_ a: Color, _ b: Color, _ size: CGFloat) -> some View {
+        Record(colors: (a, b)).frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
     }
 }

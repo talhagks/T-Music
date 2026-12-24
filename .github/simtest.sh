@@ -1,7 +1,17 @@
 set -eo pipefail
 mkdir -p shots media
 which ffmpeg || brew install -q ffmpeg
-ffmpeg -v error -f lavfi -i "sine=330:d=40" -metadata title="Gece Yolu" -metadata artist="Şule Işık" media/a.mp3
+n=0
+while IFS='|' read t ar al c; do n=$((n+1))
+  ffmpeg -nostdin -v error -f lavfi -i "gradients=s=600x600:c0=$c:c1=0x101020:x0=0:y0=0:x1=600:y1=600" -frames:v 1 -y c.png
+  ffmpeg -nostdin -v error -f lavfi -i "sine=$((n*60+200)):d=40" -i c.png -map 0 -map 1 -c:v mjpeg -disposition:v attached_pic -id3v2_version 3 -metadata title="$t" -metadata artist="$ar" -metadata album="$al" "media/0$n.mp3"
+done <<X
+Gece Yolu|Şule Işık|Şehir Işıkları|0xe0523a
+Uzak Kıyı|Şule Işık|Şehir Işıkları|0xe0523a
+Yağmur Sonrası|Mavi Oda|Pencere|0x2f8fd0
+İlk Tren|Mavi Oda|Pencere|0x2f8fd0
+Portakal|Ege Trio|Bahçe|0xf0a020
+X
 ffmpeg -v error -f lavfi -i "sine=440:d=30" "media/Deniz - Çığlık.mp3"
 ffmpeg -v error -f lavfi -i "testsrc2=s=1280x720:d=90" -f lavfi -i "sine=220:d=90" -pix_fmt yuv420p -c:v h264_videotoolbox -b:v 2M "media/Teknoloji Sohbeti - Bölüm 1.mp4"
 python3 - <<'P'
@@ -30,7 +40,8 @@ s=s.replace("        .onOpenURL","""        .task {
             log("pod t=\\(player.time) rate=\\(player.av.rate)")
             player.play(first, from: music); await nap(1)
             log("saved=\\(library.item(pod.id)!.position)")
-            tab = 1; await nap(8)
+            library.playlists = [Playlist(name: "Yol için", items: music.map(\\.id))]; library.update(first.id) { $0.favorite = true }
+            tab = .music; await nap(4); tab = .podcasts; await nap(4); tab = .playlists; await nap(4)
             player.play(library.item(pod.id)!, from: [pod]); player.showPlayer = true; await nap(3)
             log("resumed t=\\(player.time)"); await nap(5)
             player.seek(to: 88); await nap(4)
@@ -51,7 +62,7 @@ for d in $DEVICE; do
   docs=$(xcrun simctl get_app_container $id com.talhagks.tmusic data)/Documents
   rm -f "$docs/log.txt"; cp media/* "$docs/"
   xcrun simctl launch $id com.talhagks.tmusic
-  for i in $(seq 10 32); do sleep 1.5; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
+  for i in $(seq 10 45); do sleep 1.2; xcrun simctl io $id screenshot shots/$d-$i.png >/dev/null 2>&1; done
   for i in $(seq 30); do grep -q -E "DONE|EKSIK" "$docs/log.txt" && break; sleep 2; done
   echo "=== $d"; cat "$docs/log.txt"
   echo "::notice::$d $(tr '\n' ';' < "$docs/log.txt")"

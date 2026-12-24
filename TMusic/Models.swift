@@ -32,6 +32,15 @@ struct Playlist: Identifiable, Codable, Hashable {
     var items: [UUID] = []
 }
 
+/// Albüm ya da sanatçı.
+struct MediaGroup: Identifiable, Hashable {
+    var id: String
+    var title: String
+    var subtitle: String
+    var items: [MediaItem]
+    var isArtist: Bool { id.hasPrefix("artist:") }
+}
+
 enum SortOrder: String, CaseIterable, Identifiable {
     case newest, title, artist
     var id: String { rawValue }

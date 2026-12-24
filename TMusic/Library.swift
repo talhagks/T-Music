@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
@@ -19,6 +20,7 @@ final class Library {
     nonisolated static let artFolder = support.appending(path: "Art")
 
     @ObservationIgnored private let artCache = NSCache<NSString, UIImage>()
+    @ObservationIgnored private var tints: [UUID: Color] = [:]
     @ObservationIgnored private var ready = false
     @ObservationIgnored private var importsRunning = 0
     @ObservationIgnored private var scanTask: Task<Void, Never>?
@@ -88,6 +90,65 @@ final class Library {
         guard let image = UIImage(contentsOfFile: Self.artURL(item.id).path) else { return nil }
         artCache.setObject(image, forKey: key)
         return image
+    }
+
+    /// Kapağın baskın rengi; üstüne beyaz yazı okunacak kadar koyulaştırılır.
+    func tint(_ item: MediaItem) -> Color {
+        if let color = tints[item.id] { return color }
+        let base = art(item).flatMap(Self.average) ?? UIColor(Artwork.colors(item).0)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        base.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let color = Color(hue: h, saturation: min(0.85, s * 1.3), brightness: min(0.46, max(0.26, b)))
+        tints[item.id] = color
+        return color
+    }
+
+    private static func average(_ image: UIImage) -> UIColor? {
+        guard let source = image.cgImage else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(source, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        guard drawn else { return nil }
+        return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+    }
+
+    // MARK: Gruplar
+
+    var recentlyPlayed: [MediaItem] {
+        items.filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! }
+    }
+
+    var favorites: [MediaItem] { items.filter(\.favorite) }
+
+    var continuing: [MediaItem] { recentlyPlayed.filter(\.inProgress) }
+
+    func albums(search: String = "") -> [MediaGroup] {
+        groups(search: search, by: \.album, prefix: "album") { items in
+            let artists = Set(items.map(\.artist))
+            return artists.count == 1 ? artists.first! : "Çeşitli sanatçılar"
+        }
+    }
+
+    func artists(search: String = "") -> [MediaGroup] {
+        groups(search: search, by: \.artist, prefix: "artist") { "\($0.count) şarkı" }
+    }
+
+    private func groups(search: String, by key: KeyPath<MediaItem, String>, prefix: String,
+                        subtitle: ([MediaItem]) -> String) -> [MediaGroup] {
+        let music = items.filter { $0.kind == .music && !$0[keyPath: key].isEmpty && Self.matches($0, search) }
+        return Dictionary(grouping: music) { $0[keyPath: key] }
+            .map { name, items in
+                // Albüm sırası çoğunlukla dosya adındaki numaradadır.
+                let sorted = items.sorted { $0.file.localizedStandardCompare($1.file) == .orderedAscending }
+                return MediaGroup(id: "\(prefix):\(name)", title: name, subtitle: subtitle(sorted), items: sorted)
+            }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     nonisolated private static func artURL(_ id: UUID) -> URL {

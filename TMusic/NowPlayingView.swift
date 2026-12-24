@@ -2,6 +2,7 @@ import AVKit
 import SwiftUI
 
 struct MiniPlayer: View {
+    @Environment(Library.self) private var library
     @Environment(Player.self) private var player
 
     var body: some View {
@@ -32,11 +33,27 @@ struct MiniPlayer: View {
             .buttonStyle(.plain)
             .foregroundStyle(.white)
             .padding(8)
-            .background(Color("Brand"), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(library.tint(item))
+            .overlay(alignment: .bottom) { MiniProgress().padding(.horizontal, 10) }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
             .frame(maxWidth: 700)
             .padding(.horizontal, 10)
             .padding(.bottom, 6)
         }
+    }
+}
+
+private struct MiniProgress: View {
+    @Environment(Player.self) private var player
+    var body: some View {
+        let share = player.duration > 0 ? min(1, player.time / player.duration) : 0
+        GeometryReader { geo in
+            Capsule().fill(.white.opacity(0.25))
+            Capsule().fill(.white).frame(width: geo.size.width * share)
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
     }
 }
 
@@ -67,43 +84,71 @@ struct NowPlayingView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
             }
         }
-        .background(Color("Brand").ignoresSafeArea())
+        .background { backdrop }
+        .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
         .tint(.white)
         .sheet(isPresented: $showQueue) { QueueView() }
+    }
+
+    @ViewBuilder private var backdrop: some View {
+        if let item = player.current {
+            ZStack {
+                library.tint(item)
+                LinearGradient(colors: [.white.opacity(0.10), .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.5), value: item.id)
+        }
+    }
+
+    private var pullDown: some Gesture {
+        DragGesture(minimumDistance: 30).onEnded { if $0.translation.height > 80 { player.showPlayer = false } }
     }
 
     private func topBar(_ item: MediaItem) -> some View {
         HStack {
             Button { player.showPlayer = false } label: { icon("chevron.down") }.accessibilityLabel("Kapat")
             Spacer()
+            Text(item.album.isEmpty ? "Şimdi çalıyor" : item.album).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Spacer()
             RoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay")
-            Button { library.update(item.id) { $0.favorite.toggle() } } label: { icon(item.favorite ? "heart.fill" : "heart") }
-                .accessibilityLabel(item.favorite ? "Favorilerden çıkar" : "Favorilere ekle")
         }
         .padding(.horizontal, 12)
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 30).onEnded { if $0.translation.height > 60 { player.showPlayer = false } })
+        .gesture(pullDown)
     }
 
     @ViewBuilder private func stage(_ item: MediaItem) -> some View {
         if item.isVideo {
             VideoView(player: player.av).aspectRatio(16 / 9, contentMode: .fit)
+                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
         } else {
             Artwork(item: item, radius: 18).aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 480, maxHeight: 480)
+                .frame(maxWidth: 560, maxHeight: 560)
+                .shadow(color: .black.opacity(0.35), radius: 28, y: 16)
+                .scaleEffect(player.isPlaying ? 1 : 0.84)
+                .animation(.spring(response: 0.45, dampingFraction: 0.75), value: player.isPlaying)
                 .padding(.vertical, 12)
+                .gesture(pullDown)
         }
     }
 
     private func controls(_ item: MediaItem) -> some View {
         let podcast = item.kind == .podcast
         return VStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.title2.bold()).lineLimit(2)
-                if !item.artist.isEmpty { Text(item.artist).font(.body).opacity(0.85).lineLimit(1) }
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title).font(.title2.bold()).lineLimit(2)
+                    if !item.artist.isEmpty { Text(item.artist).font(.title3).opacity(0.8).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { library.update(item.id) { $0.favorite.toggle() } } label: {
+                    icon(item.favorite ? "heart.fill" : "heart").font(.title3)
+                }
+                .accessibilityLabel(item.favorite ? "Favorilerden çıkar" : "Favorilere ekle")
+                Menu { ItemActions(item: item) } label: { icon("ellipsis").font(.title3) }.accessibilityLabel("Seçenekler")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             Scrubber()
             HStack {
                 Button { player.previous() } label: { icon("backward.fill") }.accessibilityLabel("Önceki")
@@ -115,7 +160,7 @@ struct NowPlayingView: View {
                 Button { player.toggle() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 30))
-                        .foregroundStyle(Color("Brand"))
+                        .foregroundStyle(.black)
                         .frame(width: 74, height: 74)
                         .background(.white, in: Circle())
                 }

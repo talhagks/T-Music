@@ -6,27 +6,40 @@ struct PlaylistsView: View {
     @State private var name = ""
 
     var body: some View {
-        List {
-            NavigationLink {
-                TracksView(title: "Favoriler", items: library.items.filter(\.favorite))
-            } label: {
-                row("Favoriler", "heart.fill", library.items.filter(\.favorite).count)
-            }
-            ForEach(library.playlists) { list in
-                NavigationLink { PlaylistView(id: list.id) } label: {
-                    row(list.name, "music.note.list", list.items.count)
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 18, alignment: .top)], spacing: 24) {
+                NavigationLink {
+                    TracksPage(title: "Favoriler", subtitle: "Kalp verdiğin her şey", items: library.favorites) { FavoritesCover() }
+                } label: {
+                    card("Favoriler", library.favorites.count) { FavoritesCover() }
+                }
+                ForEach(library.playlists) { list in
+                    let items = list.items.compactMap { library.item($0) }
+                    NavigationLink { PlaylistView(id: list.id) } label: {
+                        card(list.name, items.count) { Mosaic(items: items) }
+                    }
+                    .contextMenu {
+                        Button("Listeyi sil", systemImage: "trash", role: .destructive) {
+                            library.playlists.removeAll { $0.id == list.id }
+                        }
+                    }
+                }
+                Button {
+                    name = ""
+                    naming = true
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(.secondarySystemFill))
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay { Image(systemName: "plus").font(.largeTitle).foregroundStyle(.secondary) }
+                        Text("Yeni liste").font(.subheadline.weight(.medium))
+                    }
                 }
             }
-            .onDelete { library.playlists.remove(atOffsets: $0) }
-            .onMove { library.playlists.move(fromOffsets: $0, toOffset: $1) }
+            .buttonStyle(.plain)
+            .padding()
         }
         .navigationTitle("Listeler")
-        .toolbar {
-            Button("Yeni liste", systemImage: "plus") {
-                name = ""
-                naming = true
-            }
-        }
         .alert("Yeni liste", isPresented: $naming) {
             TextField("Liste adı", text: $name)
             Button("Oluştur") {
@@ -37,33 +50,57 @@ struct PlaylistsView: View {
         }
     }
 
-    private func row(_ title: String, _ icon: String, _ count: Int) -> some View {
-        Label { Text(title).badge(count) } icon: { Image(systemName: icon).foregroundStyle(.tint) }
-            .padding(.vertical, 6)
+    private func card(_ title: String, _ count: Int, @ViewBuilder cover: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            cover().aspectRatio(1, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text("\(count) parça").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct FavoritesCover: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(LinearGradient(colors: [Color(red: 0.95, green: 0.45, blue: 0.42), Color("Brand")], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay { Image(systemName: "heart.fill").font(.system(size: 54)).foregroundStyle(.white) }
+            .accessibilityHidden(true)
     }
 }
 
 struct PlaylistView: View {
     @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
     let id: UUID
     @State private var renaming = false
+    @State private var deleting = false
     @State private var name = ""
 
     var body: some View {
         if let i = library.playlists.firstIndex(where: { $0.id == id }) {
             let list = library.playlists[i]
-            TracksView(
+            let items = list.items.compactMap { library.item($0) }
+            TracksPage(
                 title: list.name,
-                items: list.items.compactMap { library.item($0) },
+                subtitle: "Liste",
+                items: items,
                 remove: { library.playlists[i].items.remove(atOffsets: $0) },
                 move: { library.playlists[i].items.move(fromOffsets: $0, toOffset: $1) }
-            )
+            ) { Mosaic(items: items, radius: 12) }
             .toolbar {
-                Button("Yeniden adlandır", systemImage: "pencil") {
-                    name = list.name
-                    renaming = true
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Liste seçenekleri", systemImage: "ellipsis") {
+                        Button("Yeniden adlandır", systemImage: "pencil") {
+                            name = list.name
+                            renaming = true
+                        }
+                        Button("Listeyi sil", systemImage: "trash", role: .destructive) { deleting = true }
+                    }
                 }
-                EditButton()
             }
             .alert("Yeniden adlandır", isPresented: $renaming) {
                 TextField("Liste adı", text: $name)
@@ -73,32 +110,12 @@ struct PlaylistView: View {
                 }
                 Button("Vazgeç", role: .cancel) {}
             }
-        }
-    }
-}
-
-struct TracksView: View {
-    let title: String
-    let items: [MediaItem]
-    var remove: ((IndexSet) -> Void)?
-    var move: ((IndexSet, Int) -> Void)?
-    @State private var editing: MediaItem?
-    @State private var deleting: MediaItem?
-
-    var body: some View {
-        List {
-            ForEach(items) { TrackRow(item: $0, list: items, editing: $editing, deleting: $deleting) }
-                .onDelete(perform: remove)
-                .onMove(perform: move)
-        }
-        .listStyle(.plain)
-        .overlay {
-            if items.isEmpty {
-                ContentUnavailableView("Burası boş", systemImage: "music.note.list",
-                                       description: Text("Bir parçanın üç nokta menüsünden buraya ekleyebilirsin."))
+            .confirmationDialog("“\(list.name)” silinsin mi? Parçalar kitaplığında kalır.", isPresented: $deleting, titleVisibility: .visible) {
+                Button("Listeyi sil", role: .destructive) {
+                    dismiss()
+                    library.playlists.removeAll { $0.id == id }
+                }
             }
         }
-        .navigationTitle(title)
-        .modifier(ItemDialogs(editing: $editing, deleting: $deleting))
     }
 }
