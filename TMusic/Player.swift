@@ -1,6 +1,7 @@
 import AVFoundation
 import MediaPlayer
 import Observation
+import StoreKit
 
 @MainActor @Observable
 final class Player {
@@ -32,6 +33,15 @@ final class Player {
     @ObservationIgnored private var seeking = 0
     @ObservationIgnored private var resumeAfterInterruption = false
 
+    // Apple Music parçalarını sistem oynatıcısı çalar.
+    @ObservationIgnored private lazy var apple = MPMusicPlayerController.applicationQueuePlayer
+    @ObservationIgnored private var onApple = false
+    @ObservationIgnored private var appleReady = false
+    @ObservationIgnored private var appleStarting = false
+    @ObservationIgnored private var appleRequest = 0
+    @ObservationIgnored private var appleRun: [UUID] = []
+    @ObservationIgnored private var appleTimer: Timer?
+
     private var library: Library { .shared }
     var current: MediaItem? { library.item(currentID) }
     private var index: Int? { currentID.flatMap { queue.firstIndex(of: $0) } }
@@ -47,7 +57,7 @@ final class Player {
 
         statusObservation = av.observe(\.timeControlStatus) { [weak self] _, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, !self.onApple else { return }
                 self.isPlaying = self.av.timeControlStatus != .paused
                 if !self.isPlaying { self.savePosition() }
                 self.updateNowPlaying()
@@ -129,6 +139,7 @@ final class Player {
         queue.insert(item.id, at: (index ?? -1) + 1)
         let place = original.firstIndex { $0 == currentID }.map { $0 + 1 } ?? original.endIndex
         original.insert(item.id, at: place)
+        requeueApple()
     }
 
     private func load(_ id: UUID, autoplay: Bool = true) {
@@ -136,6 +147,14 @@ final class Player {
         guard let item = library.item(id) else { return }
         currentID = id
         duration = item.duration
+        if item.apple != nil {
+            av.replaceCurrentItem(with: nil)
+            library.update(id) { $0.lastPlayed = Date() }
+            time = 0
+            startApple(autoplay: autoplay)
+            return
+        }
+        stopApple()
         let media = AVPlayerItem(url: library.url(item))
         media.audioTimePitchAlgorithm = .timeDomain
         av.replaceCurrentItem(with: media)
@@ -154,6 +173,19 @@ final class Player {
 
     func resume() {
         guard currentID != nil else { return }
+        if onApple {
+            if duration > 0, time >= duration - 0.5 {
+                time = 0
+                appleReady = false
+            }
+            if appleReady {
+                apple.play()
+                isPlaying = true
+            } else {
+                startApple(from: time)
+            }
+            return
+        }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
@@ -167,7 +199,16 @@ final class Player {
         av.play()
     }
 
-    func pause() { av.pause() }
+    func pause() {
+        guard onApple else { return av.pause() }
+        if appleStarting {
+            appleRequest += 1
+            appleStarting = false
+        }
+        if appleReady { apple.pause() }
+        isPlaying = false
+    }
+
     func toggle() { isPlaying ? pause() : resume() }
 
     func next() {
@@ -187,6 +228,10 @@ final class Player {
     func seek(to seconds: Double) {
         let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
         time = target
+        if onApple {
+            if appleReady { apple.currentPlaybackTime = target }
+            return
+        }
         seeking += 1
         av.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor in
@@ -203,13 +248,14 @@ final class Player {
         let wasPlaying = isPlaying
         if id == currentID {
             currentID = nil
+            stopApple()
             av.replaceCurrentItem(with: nil)
             time = 0
             duration = 0
         }
         queue.removeAll { $0 == id }
         original.removeAll { $0 == id }
-        guard currentID == nil else { return }
+        guard currentID == nil else { return requeueApple() }
         if let following { load(following, autoplay: wasPlaying) } else {
             showPlayer = false
             updateNowPlaying()
@@ -223,11 +269,13 @@ final class Player {
         UserDefaults.standard.set(on, forKey: "shuffle")
         guard let currentID else { return }
         queue = on ? [currentID] + original.filter { $0 != currentID }.shuffled() : original
+        requeueApple()
     }
 
     func cycleRepeat() {
         repeatMode = Repeat(rawValue: (repeatMode.rawValue + 1) % 3) ?? .off
         UserDefaults.standard.set(repeatMode.rawValue, forKey: "repeat")
+        if onApple, appleReady { apple.repeatMode = appleRepeat }
     }
 
     func setSpeed(_ value: Float) {
@@ -238,6 +286,7 @@ final class Player {
 
     /// Hız ya da parçanın bölümü (müzik/podcast) değişince çağrılır.
     func applySpeed() {
+        guard !onApple else { return }
         let rate = current?.kind == .podcast ? speed : 1
         av.defaultRate = rate
         if isPlaying { av.rate = rate }
@@ -248,7 +297,7 @@ final class Player {
     // MARK: Olaylar
 
     private func tick(_ now: Double) {
-        guard currentID != nil, seeking == 0, now.isFinite else { return }
+        guard !onApple, currentID != nil, seeking == 0, now.isFinite else { return }
         time = now
         if let exact = av.currentItem?.duration.seconds, exact.isFinite, exact > 0 { duration = exact }
         if case .at(let date) = sleep, date <= Date() {
@@ -284,7 +333,148 @@ final class Player {
         }
     }
 
+    // MARK: Apple Music
+
+    private var appleRepeat: MPMusicRepeatMode {
+        switch repeatMode {
+        case .one: .one
+        case .all where appleRun.count == queue.count: .all
+        default: .none
+        }
+    }
+
+    /// Sıradaki art arda gelen Apple Music parçalarını sisteme verir; ekran kapalıyken de sıra ilerler.
+    private func startApple(from start: Double = 0, autoplay: Bool = true) {
+        guard let index, let song = current?.apple else { return }
+        let hadQueue = onApple && appleReady
+        onApple = true
+        appleReady = false
+        appleRequest += 1
+        let request = appleRequest
+        time = start
+        updateCommands()
+        updateNowPlaying()
+        if hadQueue { apple.pause() }
+        guard autoplay else {
+            appleStarting = false
+            isPlaying = false
+            return
+        }
+        appleStarting = true
+        isPlaying = true
+        var first = index, last = index
+        while first > 0, index - first < 50, library.item(queue[first - 1])?.apple != nil { first -= 1 }
+        while last + 1 < queue.count, last - index < 200, library.item(queue[last + 1])?.apple != nil { last += 1 }
+        appleRun = Array(queue[first...last])
+        let songs = appleRun.compactMap { library.item($0)?.apple }
+
+        Task {
+            let permission = await MPMediaLibrary.requestAuthorization()
+            guard request == appleRequest else { return }
+            guard permission == .authorized else {
+                return appleFailed("Ayarlar’da T-Music için Medya ve Apple Music iznini aç.")
+            }
+            // Ses artık sistemden gelecek.
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            let descriptor = MPMusicPlayerStoreQueueDescriptor(storeIDs: songs)
+            descriptor.startItemID = song
+            if start > 0 { descriptor.setStartTime(start, forItemWithStoreID: song) }
+            apple.shuffleMode = .off
+            apple.repeatMode = appleRepeat
+            apple.setQueue(with: descriptor)
+            apple.prepareToPlay { @Sendable error in
+                let problem = error?.localizedDescription
+                Task { @MainActor in Player.shared.applePrepared(request, problem) }
+            }
+            try? await Task.sleep(for: .seconds(25))
+            if request == appleRequest, appleStarting { appleFailed("Apple Music yanıt vermedi. İnternet bağlantını kontrol et.") }
+        }
+    }
+
+    private func applePrepared(_ request: Int, _ problem: String?) {
+        guard request == appleRequest, appleStarting else { return }
+        if let problem {
+            Task {
+                let subscribed = await Self.canPlayAppleMusic()
+                guard request == appleRequest else { return }
+                appleFailed(subscribed ? problem : "Bu cihazdaki Apple hesabında etkin bir Apple Music aboneliği görünmüyor.")
+            }
+            return
+        }
+        appleReady = true
+        appleStarting = false
+        apple.play()
+        appleTimer?.invalidate()
+        appleTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            MainActor.assumeIsolated { Player.shared.appleTick() }
+        }
+    }
+
+    private func appleFailed(_ reason: String) {
+        appleRequest += 1
+        appleStarting = false
+        appleReady = false
+        isPlaying = false
+        library.message = "Apple Music’ten çalınamadı. " + reason
+    }
+
+    private static func canPlayAppleMusic() async -> Bool {
+        await withCheckedContinuation { result in
+            SKCloudServiceController().requestCapabilities { @Sendable capabilities, error in
+                // Öğrenilemediyse aboneliği suçlama.
+                result.resume(returning: error != nil || capabilities.contains(.musicCatalogPlayback))
+            }
+        }
+    }
+
+    private func appleTick() {
+        guard onApple, appleReady else { return }
+        let playing = apple.playbackState == .playing || apple.playbackState == .seekingForward || apple.playbackState == .seekingBackward
+        let now = apple.currentPlaybackTime
+        // Sıra bitince sistem durur ve başa döner.
+        if isPlaying, !playing, currentID == appleRun.last, duration > 0, time >= duration - 4,
+           apple.playbackState == .stopped || !now.isFinite || now < 1 {
+            isPlaying = false
+            appleReady = false
+            return itemEnded()
+        }
+        let place = apple.indexOfNowPlayingItem
+        let playingID = apple.nowPlayingItem?.playbackStoreID
+        let match = appleRun.first { library.item($0)?.apple == playingID }
+            ?? (appleRun.indices.contains(place) ? appleRun[place] : nil)
+        if playing, let match, match != currentID, let item = library.item(match) {
+            currentID = match
+            duration = item.duration
+            library.update(match) { $0.lastPlayed = Date() }
+        }
+        isPlaying = playing
+        if now.isFinite { time = now }
+        if let exact = apple.nowPlayingItem?.playbackDuration, exact > 0 { duration = exact }
+        if case .at(let date) = sleep, date <= Date() {
+            sleep = .off
+            pause()
+        }
+    }
+
+    private func requeueApple() {
+        guard onApple, currentID != nil else { return }
+        startApple(from: time, autoplay: isPlaying)
+    }
+
+    private func stopApple() {
+        guard onApple else { return }
+        appleRequest += 1
+        if appleReady || appleStarting { apple.stop() }
+        onApple = false
+        appleReady = false
+        appleStarting = false
+        appleTimer?.invalidate()
+        appleTimer = nil
+        isPlaying = false
+    }
+
     private func interrupted(type: UInt?, options: UInt) {
+        guard !onApple else { return }
         switch type.flatMap(AVAudioSession.InterruptionType.init) {
         case .began:
             resumeAfterInterruption = isPlaying
@@ -331,7 +521,8 @@ final class Player {
     }
 
     func updateNowPlaying() {
-        guard let item = current else {
+        // Apple Music çalarken kilit ekranını sistem yönetir.
+        guard let item = current, !onApple else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }

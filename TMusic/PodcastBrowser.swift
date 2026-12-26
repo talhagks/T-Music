@@ -3,12 +3,13 @@ import SwiftUI
 struct RemoteArt: View {
     let address: String
     var radius: CGFloat = 10
+    var icon = "mic.fill"
 
     var body: some View {
         Color(.secondarySystemFill)
             .overlay {
                 AsyncImage(url: URL(string: PodcastService.secure(address))) { $0.resizable().scaledToFill() } placeholder: {
-                    Image(systemName: "mic.fill").foregroundStyle(.secondary)
+                    Image(systemName: icon).foregroundStyle(.secondary)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))

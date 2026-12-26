@@ -30,9 +30,11 @@ yeniden derlemen gerekir.
 - Dosyalar uygulamasında **iPhone'umda / iPad'imde > T-Music** klasörüne kopyala.
 - **+ > Albüm ekle**: ad, sanatçı, kapak ve şarkıları seçerek albüm oluştur.
 - **+ > Bağlantıdan albüm ekle**: archive.org albüm sayfası ya da doğrudan zip / MP3 bağlantısı.
-  Spotify, Apple Music ve YouTube gibi siteler dosya vermediği için desteklenmez.
+  Spotify ve YouTube gibi siteler dosya vermediği için desteklenmez.
+- **+ > Apple Music'ten ekle**: şarkı ya da albüm ara veya music.apple.com bağlantısı yapıştır.
+  Abonelikle internetten çalar, dosya inmez. Uyku zamanlayıcısı bu şarkılarda çalışmaz.
 - **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
-  Apple Music aboneliğiyle inen şarkılar şifreli olduğu için eklenemez.
+  Apple Music aboneliğiyle inen şarkılar buradan eklenemez.
 - **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
   Bölümler arka planda iner. Ücretli abonelik bölümleri desteklenmez.
 

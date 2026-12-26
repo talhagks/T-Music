@@ -221,6 +221,27 @@ final class Library {
         Player.shared.updateNowPlaying()
     }
 
+    /// Apple Music şarkılarını ekler; zaten ekli olanları atlar.
+    func addApple(_ songs: [AppleSong]) async {
+        var covers: [String: [UUID]] = [:]
+        for song in songs where !items.contains(where: { $0.apple == song.id }) {
+            // Dosya adı yerine geçen sıra, albüm sıralamasını sağlar.
+            var item = MediaItem(file: String(format: "apple:%d-%03d ", song.disc, song.track) + song.id, title: song.title)
+            item.artist = song.artist
+            item.album = song.album
+            item.duration = song.duration
+            item.apple = song.id
+            items.append(item)
+            covers[song.art, default: []].append(item.id)
+        }
+        save()
+        for (address, ids) in covers {
+            if let url = URL(string: address), let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data) {
+                await setArt(image, for: ids)
+            }
+        }
+    }
+
     // MARK: Dosya ekleme
 
     /// `kind`: ses dosyaları hangi bölüme eklensin. Videolar her zaman podcast olur.
@@ -340,7 +361,7 @@ final class Library {
 
     private func performScan() async {
         guard let files = await Task.detached(operation: { Self.mediaFiles() }).value else { return }
-        let gone = Set(items.filter { !files.contains($0.file) }.map(\.id))
+        let gone = Set(items.filter { $0.apple == nil && !files.contains($0.file) }.map(\.id))
         if !gone.isEmpty {
             gone.forEach { Player.shared.remove($0) }
             forget(gone)

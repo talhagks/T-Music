@@ -204,8 +204,11 @@ struct NowPlayingView: View {
                 .accessibilityLabel("Tekrar")
                 .accessibilityValue(["Kapalı", "Tümü", "Tek parça"][player.repeatMode.rawValue])
                 Spacer()
-                sleepMenu
-                Spacer()
+                // Apple Music'i sistem çaldığı için uygulama arka plandayken zamanlayıcı işlemez.
+                if item.apple == nil {
+                    sleepMenu
+                    Spacer()
+                }
                 Button { showQueue = true } label: { icon("list.bullet") }.accessibilityLabel("Sıradakiler")
             }
         }
