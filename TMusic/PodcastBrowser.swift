@@ -166,6 +166,7 @@ struct EpisodeRow: View {
     @Environment(EpisodeDownloads.self) private var downloads
     let episode: Episode
     let show: Show
+    @State private var youtube: YouTubeSearch?
 
     var body: some View {
         let item = library.items.first { $0.episode == episode.id }
@@ -177,6 +178,11 @@ struct EpisodeRow: View {
             Spacer(minLength: 0)
             if episode.watchURL != nil, item?.isVideo != true {
                 button("play.tv", "Videoyu izle") { if let video = library.watch(episode, of: show) { open(video) } }
+            } else if episode.watchURL == nil {
+                button("play.rectangle", "YouTube’da izle") {
+                    player.pause()
+                    youtube = YouTubeSearch(show: show.title, episode: episode.title)
+                }
             }
             if let item {
                 button("play.circle.fill", "Oynat") {
@@ -198,6 +204,7 @@ struct EpisodeRow: View {
             }
         }
         .buttonStyle(.plain)
+        .fullScreenCover(item: $youtube) { SafariPage(url: $0.url).ignoresSafeArea() }
     }
 
     /// Oynatıcı bu pencerenin altından açıldığı için önce pencere kapanır.
