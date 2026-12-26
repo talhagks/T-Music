@@ -10,13 +10,15 @@ final class Dialogs {
     var deleting: MediaItem?
     var album: AlbumDraft?
     var purchases = false
-    var convert = false
     var stream: StreamService?
     var findPodcast: PodcastQuery?
     var picking = false
+    /// Seçilen videoların yalnızca sesi alınsın.
+    private(set) var converting = false
     private(set) var pickingKind = MediaKind.music
 
-    func pick(_ kind: MediaKind) {
+    func pick(_ kind: MediaKind, converting: Bool = false) {
+        self.converting = converting
         pickingKind = kind
         picking = true
     }
@@ -45,9 +47,6 @@ struct DialogHost: ViewModifier {
             .sheet(isPresented: Binding(get: { active && dialogs.purchases }, set: { dialogs.purchases = $0 })) {
                 PurchasesView().modifier(MessageAlert(active: true))
             }
-            .sheet(isPresented: Binding(get: { active && dialogs.convert }, set: { dialogs.convert = $0 })) {
-                ConvertView().modifier(MessageAlert(active: true))
-            }
             .sheet(item: Binding(get: { active ? dialogs.stream : nil }, set: { dialogs.stream = $0 })) {
                 StreamView(service: $0).modifier(MessageAlert(active: true))
             }
@@ -62,18 +61,19 @@ struct DialogHost: ViewModifier {
                      : "“\(item.title)” T-Music’ten kaldırılacak. \(item.service?.title ?? "") kitaplığın değişmez.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
-                          allowedContentTypes: [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
+                          allowedContentTypes: dialogs.converting ? [.movie] : [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
                 switch result {
                 case .success(let urls):
                     let kind = dialogs.pickingKind
-                    Task { await library.importFiles(urls, as: kind) }
+                    let converting = dialogs.converting
+                    Task { if converting { await library.extractAudio(urls) } else { await library.importFiles(urls, as: kind) } }
                 case .failure(let error):
                     library.message = error.localizedDescription
                 }
             }
             .background {
                 // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
-                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases && !dialogs.convert && dialogs.stream == nil && dialogs.findPodcast == nil))
+                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases && dialogs.stream == nil && dialogs.findPodcast == nil))
             }
     }
 }
