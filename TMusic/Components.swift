@@ -262,13 +262,16 @@ struct AddButton: ToolbarContent {
             } else {
                 Menu("Ekle", systemImage: "plus") {
                     Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
-                    Button("Spotify’dan ekle", systemImage: StreamService.spotify.icon) { Dialogs.shared.stream = .spotify }
+                    Button("Apple Music’ten ekle", systemImage: StreamService.apple.icon) { Dialogs.shared.stream = .apple }
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
                     Button("Videoyu şarkıya dönüştür", systemImage: "waveform") { Dialogs.shared.pick(.music, converting: true) }
                     Button("Podcast ara veya bağlantı yapıştır", systemImage: "magnifyingglass") { Dialogs.shared.findPodcast = PodcastQuery() }
                     Button("Dosyalar’dan podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
+                    if Library.shared.items.contains(where: { $0.service == .spotify }) {
+                        Button("Spotify şarkılarını sil", systemImage: "trash", role: .destructive) { Dialogs.shared.removingSpotify = true }
+                    }
                 }
             }
         }
@@ -311,7 +314,7 @@ struct EmptyLibrary: View {
                     }
                 }
                 if kinds.contains(.music) {
-                    Button("Spotify’dan ekle", systemImage: StreamService.spotify.icon) { dialogs.stream = .spotify }.font(.headline)
+                    Button("Apple Music’ten ekle", systemImage: StreamService.apple.icon) { dialogs.stream = .apple }.font(.headline)
                 }
                 if kinds.contains(.podcast) {
                     Button("Podcast ara", systemImage: "magnifyingglass") { dialogs.findPodcast = PodcastQuery() }.font(.headline)

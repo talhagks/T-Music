@@ -54,7 +54,7 @@ struct StreamView: View {
                     .disabled(busy || text.trimmingCharacters(in: .whitespaces).isEmpty)
             } footer: {
                 Text(service == .apple ? "Eklediklerin Apple Music aboneliğinle internetten çalar, dosya olarak inmez."
-                     : "Eklediklerini Spotify uygulaması çalar. Spotify uyuyorsa kısa süre öne gelir.")
+                     : "Eklediklerini Spotify uygulaması çalar. Spotify açılırsa sol üstten T-Music’e dönebilirsin.")
             }
             if busy {
                 ProgressView("Aranıyor").frame(maxWidth: .infinity)
@@ -250,7 +250,7 @@ private struct SpotifySetup: View {
                 Link("Spotify geliştirici sayfasını aç", destination: URL(string: "https://developer.spotify.com/dashboard")!)
             }
             Section {
-                Text("Create app’e bas. Ada T-Music yaz, API olarak Web API ve iOS’u seç, iOS app bundles alanına com.talhagks.tmusic yaz. Redirect URI alanına şunu yapıştır:")
+                Text("Create app’e bas. Ada T-Music yaz, API olarak Web API’yi seç. Redirect URI alanına şunu yapıştır:")
                 HStack {
                     Text(Spotify.redirect).monospaced().textSelection(.enabled)
                     Spacer()

@@ -10,6 +10,7 @@ final class Dialogs {
     var deleting: MediaItem?
     var album: AlbumDraft?
     var purchases = false
+    var removingSpotify = false
     var stream: StreamService?
     var findPodcast: PodcastQuery?
     var picking = false
@@ -69,6 +70,16 @@ struct DialogHost: ViewModifier {
                     Task { if converting { await library.extractAudio(urls) } else { await library.importFiles(urls, as: kind) } }
                 case .failure(let error):
                     library.message = error.localizedDescription
+                }
+            }
+            .background {
+                Color.clear.alert("Spotify şarkıları silinsin mi?", isPresented: Binding(
+                    get: { active && dialogs.removingSpotify }, set: { dialogs.removingSpotify = $0 }
+                )) {
+                    Button("Sil", role: .destructive) { library.removeSpotify() }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: {
+                    Text("\(library.items.filter { $0.service == .spotify }.count) şarkı T-Music’ten ve listelerinden kaldırılacak. Spotify hesabın değişmez.")
                 }
             }
             .background {

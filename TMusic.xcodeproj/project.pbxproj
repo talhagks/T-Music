@@ -4,18 +4,15 @@
 	classes = {};
 	objectVersion = 77;
 	objects = {
-		7A0000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; }; buildConfigurationList = 7A0000000000000000000010; developmentRegion = tr; hasScannedForEncodings = 0; knownRegions = (tr, Base); mainGroup = 7A0000000000000000000002; packageReferences = (7A0000000000000000000017); minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = 7A0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (7A0000000000000000000006); };
+		7A0000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; }; buildConfigurationList = 7A0000000000000000000010; developmentRegion = tr; hasScannedForEncodings = 0; knownRegions = (tr, Base); mainGroup = 7A0000000000000000000002; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = 7A0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (7A0000000000000000000006); };
 		7A0000000000000000000002 = {isa = PBXGroup; children = (7A0000000000000000000004, 7A0000000000000000000009, 7A0000000000000000000003); sourceTree = "<group>"; };
 		7A0000000000000000000003 = {isa = PBXGroup; children = (7A0000000000000000000005); name = Products; sourceTree = "<group>"; };
 		7A0000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = TMusic; sourceTree = "<group>"; };
 		7A0000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A0000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		7A0000000000000000000006 = {isa = PBXNativeTarget; buildConfigurationList = 7A0000000000000000000011; buildPhases = (7A0000000000000000000007, 7A0000000000000000000008, 7A0000000000000000000016); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (7A0000000000000000000004); name = TMusic; packageProductDependencies = (7A0000000000000000000018); productName = TMusic; productReference = 7A0000000000000000000005; productType = "com.apple.product-type.application"; };
+		7A0000000000000000000006 = {isa = PBXNativeTarget; buildConfigurationList = 7A0000000000000000000011; buildPhases = (7A0000000000000000000007, 7A0000000000000000000008, 7A0000000000000000000016); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (7A0000000000000000000004); name = TMusic; productName = TMusic; productReference = 7A0000000000000000000005; productType = "com.apple.product-type.application"; };
 		7A0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		7A0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (7A0000000000000000000019); runOnlyForDeploymentPostprocessing = 0; };
-		7A0000000000000000000017 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/spotify/ios-sdk"; requirement = {kind = exactVersion; version = 5.0.1; }; };
-		7A0000000000000000000018 = {isa = XCSwiftPackageProductDependency; package = 7A0000000000000000000017; productName = SpotifyiOS; };
-		7A0000000000000000000019 = {isa = PBXBuildFile; productRef = 7A0000000000000000000018; };
+		7A0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		7A0000000000000000000016 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		7A0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (7A0000000000000000000012, 7A0000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		7A0000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (7A0000000000000000000014, 7A0000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
