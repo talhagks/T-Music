@@ -26,6 +26,8 @@ struct MediaItem: Identifiable, Codable, Hashable {
     /// Apple Music ya da Spotify parçası ve oradaki kimliği. Bu parçaların dosyası yoktur.
     var service: StreamService?
     var remoteID: String?
+    /// İnmeden, internetten izlenen podcast videosunun adresi.
+    var stream: String?
     /// Yalnızca çalma listesinde görünür; Müzik, Albümler ve Sanatçılar'da çıkmaz.
     var listOnly: Bool?
 

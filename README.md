@@ -41,6 +41,8 @@ yeniden derlemen gerekir.
   Altyazı yayından gelir; yoksa iOS 26 ve üstünde cihazda hazırlanır. Oynatıcıdaki konuşma balonuyla açılır.
 - **+ > Videoyu şarkıya dönüştür**: Dosyalar'daki bir videonun sesini M4A şarkı olarak ekler.
 
+Videosu yayınında olan bölümlerde (video podcast ya da `podcast:alternateEnclosure`) **ekran** düğmesi videoyu indirmeden açar.
+
 Şarkı sözleri oynatıcıdaki tırnaklı balonla açılır. Dosyanın içinde söz yoksa şarkının ve sanatçının adıyla
 [LRCLIB](https://lrclib.net) arşivinde aranır.
 

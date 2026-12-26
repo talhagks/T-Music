@@ -19,7 +19,11 @@ struct Episode: Codable, Hashable, Identifiable {
     /// Yayının verdiği altyazı dosyası.
     var transcript: String?
     var language: String?
+    /// Sesli bölümün yanında verilen video (HLS ya da MP4).
+    var video: String?
 
+    /// İnmeden izlenebilen video adresi.
+    var watchURL: String? { isVideo ? url : video }
     var isVideo: Bool { type.hasPrefix("video") }
     var fileExtension: String {
         let known = ["mp3", "m4a", "aac", "wav", "mp4", "m4v", "mov"]
@@ -123,6 +127,8 @@ private final class FeedParser: NSObject, XMLParserDelegate {
     private var item: [String: String]?
     private var sawChannel = false
     private var language: String?
+    /// Okunan ek kaynağın sırası; 0 ise video değil.
+    private var extraRank = 0
 
     private let formats: [DateFormatter] = ["EEE, d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss Z"].map {
         let formatter = DateFormatter()
@@ -153,6 +159,17 @@ private final class FeedParser: NSObject, XMLParserDelegate {
         case "enclosure":
             item?["url"] = attributes["url"]
             item?["type"] = attributes["type"]
+        case "podcast:alternateEnclosure":
+            let type = (attributes["type"] ?? "").lowercased()
+            let height = Int(attributes["height"] ?? "") ?? 0
+            // HLS bağlantı hızına göre kaliteyi kendisi seçer, bu yüzden önce o.
+            extraRank = type.hasPrefix("application/") && type.contains("mpegurl") ? 10_000
+                : type.hasPrefix("video") ? 1 + (height <= 1080 ? height : 0) : 0
+        case "podcast:source":
+            if extraRank > Int(item?["videoRank"] ?? "0") ?? 0, let address = attributes["uri"], address.lowercased().hasPrefix("http") {
+                item?["videoRank"] = String(extraRank)
+                item?["video"] = address
+            }
         case "podcast:transcript":
             let type = (attributes["type"] ?? "").lowercased()
             // En kolay okunan biçimi seç; düz HTML'de zaman bilgisi yok.
@@ -174,6 +191,7 @@ private final class FeedParser: NSObject, XMLParserDelegate {
         path.removeLast()
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         text = ""
+        if name == "podcast:alternateEnclosure" { extraRank = 0 }
         if name == "item" {
             finishItem()
         } else if path.last == "item" {
@@ -197,7 +215,7 @@ private final class FeedParser: NSObject, XMLParserDelegate {
             title: item["title"] ?? "Bölüm", url: url, type: type,
             date: formats.lazy.compactMap { $0.date(from: stamp) }.first,
             duration: Self.seconds(item["itunes:duration"] ?? ""), art: item["art"] ?? "",
-            transcript: item["transcript"], language: language))
+            transcript: item["transcript"], language: language, video: item["video"]))
     }
 
     private static func seconds(_ text: String) -> Double {

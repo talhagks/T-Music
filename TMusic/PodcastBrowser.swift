@@ -175,9 +175,12 @@ struct EpisodeRow: View {
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            if episode.watchURL != nil, item?.isVideo != true {
+                button("play.tv", "Videoyu izle") { if let video = library.watch(episode, of: show) { open(video) } }
+            }
             if let item {
                 button("play.circle.fill", "Oynat") {
-                    if player.currentID != item.id { player.play(item, from: [item]) } else { player.resume() }
+                    if item.isVideo { open(item) } else if player.currentID != item.id { player.play(item, from: [item]) } else { player.resume() }
                 }
             } else if let share = downloads.progress[episode.id] {
                 Button { downloads.cancel(episode.id) } label: {
@@ -197,6 +200,17 @@ struct EpisodeRow: View {
         .buttonStyle(.plain)
     }
 
+    /// Oynatıcı bu pencerenin altından açıldığı için önce pencere kapanır.
+    private func open(_ video: MediaItem) {
+        let covered = Dialogs.shared.findPodcast != nil
+        Dialogs.shared.findPodcast = nil
+        if player.currentID != video.id { player.play(video, from: [video]) } else { player.resume() }
+        Task {
+            if covered { try? await Task.sleep(for: .seconds(0.6)) }
+            player.showPlayer = true
+        }
+    }
+
     private func button(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.title2).foregroundStyle(Color.accentColor)
@@ -211,7 +225,7 @@ struct EpisodeRow: View {
             parts.append(date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr"))))
         }
         if episode.duration > 0 { parts.append(timeText(episode.duration)) }
-        if episode.isVideo { parts.append("Video") }
+        if episode.watchURL != nil { parts.append("Video") }
         return parts.joined(separator: ", ")
     }
 }

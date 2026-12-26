@@ -58,7 +58,7 @@ struct DialogHost: ViewModifier {
                 Button("Sil", role: .destructive) { library.delete(item) }
                 Button("Vazgeç", role: .cancel) {}
             } message: { item in
-                Text(item.service == nil ? "“\(item.title)” bu cihazdaki T-Music klasöründen silinecek."
+                Text(item.stream != nil ? "“\(item.title)” T-Music’ten kaldırılacak." : item.service == nil ? "“\(item.title)” bu cihazdaki T-Music klasöründen silinecek."
                      : "“\(item.title)” T-Music’ten kaldırılacak. \(item.service?.title ?? "") kitaplığın değişmez.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
@@ -117,7 +117,7 @@ struct EditView: View {
                 TextField("Ad", text: $item.title)
                 TextField(item.kind == .music ? "Sanatçı" : "Program", text: $item.artist)
                 TextField("Albüm", text: $item.album)
-                if item.service == nil {
+                if item.service == nil, item.stream == nil {
                     Picker("Bölüm", selection: $item.kind) {
                         ForEach(MediaKind.allCases) { Text($0.title).tag($0) }
                     }

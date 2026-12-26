@@ -28,6 +28,7 @@ final class Player {
     @ObservationIgnored let av = AVPlayer()
     @ObservationIgnored private var original: [UUID] = []
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
+    @ObservationIgnored private var streamObservation: NSKeyValueObservation?
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private var seeking = 0
     @ObservationIgnored private var resumeAfterInterruption = false
@@ -156,6 +157,15 @@ final class Player {
         stopRemote()
         let media = AVPlayerItem(url: library.url(item))
         media.audioTimePitchAlgorithm = .timeDomain
+        streamObservation = item.stream == nil ? nil : media.observe(\.status) { [weak self] media, _ in
+            guard media.status == .failed else { return }
+            let reason = media.error?.localizedDescription ?? ""
+            Task { @MainActor in
+                guard let self, self.currentID == id else { return }
+                self.av.pause()
+                self.library.message = "Video açılamadı. \(reason)"
+            }
+        }
         av.replaceCurrentItem(with: media)
         let start = item.inProgress ? item.position : 0
         time = start

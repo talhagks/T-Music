@@ -93,7 +93,7 @@ final class Library {
         search.isEmpty || [item.title, item.artist, item.album].contains { $0.localizedStandardContains(search) }
     }
 
-    func url(_ item: MediaItem) -> URL { Self.documents.appending(path: item.file) }
+    func url(_ item: MediaItem) -> URL { item.stream.flatMap { URL(string: $0) } ?? Self.documents.appending(path: item.file) }
 
     func art(_ item: MediaItem) -> UIImage? {
         _ = artVersion
@@ -178,7 +178,7 @@ final class Library {
     func delete(_ item: MediaItem) {
         Player.shared.remove(item.id)
         do {
-            try FileManager.default.removeItem(at: url(item))
+            if item.stream == nil { try FileManager.default.removeItem(at: url(item)) }
         } catch {
             if FileManager.default.fileExists(atPath: url(item).path) {
                 message = "“\(item.title)” silinemedi: \(error.localizedDescription)"
@@ -294,6 +294,37 @@ final class Library {
         for i in items.indices where items[i].listOnly == true && !listed.contains(items[i].id) { items[i].listOnly = nil }
         gone.forEach { Player.shared.remove($0) }
         if gone.isEmpty { save() } else { forget(gone) }
+    }
+
+    // MARK: Video podcast
+
+    /// Bölümün videosunu izlenecekler arasına koyar; kalınan yer hatırlanır.
+    func watch(_ episode: Episode, of show: Show) -> MediaItem? {
+        guard let address = episode.watchURL.map(PodcastService.secure), URL(string: address) != nil else { return nil }
+        let key = episode.id + "#video"
+        if let i = items.firstIndex(where: { $0.episode == key }) {
+            // Yayıncı adresi değiştirmiş olabilir.
+            items[i].stream = address
+            save()
+            return items[i]
+        }
+        var item = MediaItem(file: "video:" + key, title: episode.title)
+        item.artist = show.title
+        item.duration = episode.duration
+        item.isVideo = true
+        item.kind = .podcast
+        item.episode = key
+        item.stream = address
+        items.append(item)
+        save()
+        let id = item.id
+        Task {
+            await Subtitles.shared.prepare(id, episode: episode)
+            let art = episode.art.isEmpty ? show.art : episode.art
+            if let url = URL(string: PodcastService.secure(art)), let (data, _) = try? await URLSession.shared.data(from: url),
+               let image = UIImage(data: data) { await setArt(image, for: [id]) }
+        }
+        return item
     }
 
     // MARK: Videodan şarkı
@@ -460,7 +491,7 @@ final class Library {
 
     private func performScan() async {
         guard let files = await Task.detached(operation: { Self.mediaFiles() }).value else { return }
-        let gone = Set(items.filter { $0.service == nil && !files.contains($0.file) }.map(\.id))
+        let gone = Set(items.filter { $0.service == nil && $0.stream == nil && !files.contains($0.file) }.map(\.id))
         if !gone.isEmpty {
             gone.forEach { Player.shared.remove($0) }
             forget(gone)

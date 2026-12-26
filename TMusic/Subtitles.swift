@@ -84,7 +84,7 @@ final class Subtitles {
 
     /// `quiet`: kendiliğinden başlayan işte hata penceresi çıkmasın.
     func create(_ id: UUID, language: String?, quiet: Bool = false) {
-        guard Self.canCreate, progress[id] == nil, let item = Library.shared.item(id), item.service == nil else { return }
+        guard Self.canCreate, progress[id] == nil, let item = Library.shared.item(id), item.service == nil, item.stream == nil else { return }
         progress[id] = 0
         let url = Library.shared.url(item)
         let previous = last
@@ -300,6 +300,8 @@ private struct SubtitleEmpty: View {
                 ProgressView(value: share) { Text("Altyazı hazırlanıyor, %\(Int(share * 100))") }.frame(maxWidth: 280)
                 Text("T-Music açık kalsın.").font(.subheadline).opacity(0.8)
                 Button("Durdur") { subtitles.cancel(item.id) }
+            } else if item.stream != nil {
+                Text("Yayıncı bu videoya altyazı koymamış.").font(.headline)
             } else if Subtitles.canCreate {
                 Text("Bu bölümün altyazısı yok").font(.headline)
                 Menu("Altyazı hazırla") {

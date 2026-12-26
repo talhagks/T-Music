@@ -99,7 +99,7 @@ struct ItemActions: View {
                 library.playlists.append(Playlist(name: "Liste \(library.playlists.count + 1)", items: [item.id]))
             }
         }
-        if item.isVideo {
+        if item.isVideo, item.stream == nil {
             Button("Şarkıya dönüştür", systemImage: "waveform") { Task { await library.extractAudio([library.url(item)], like: item) } }
                 .disabled(library.isImporting)
         }
