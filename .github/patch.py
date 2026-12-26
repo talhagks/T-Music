@@ -76,7 +76,7 @@ test=r'''        .task {
             let own = library.items.first { $0.service == nil && $0.kind == .music }!
             let list = made.compactMap { m in library.items.first { $0.remoteID == m.id } } + [own]
             player.play(list[0], from: list, album: true); player.showPlayer = true
-            func now(_ t: String) { log("\(t): \(player.current?.title ?? "-") t=\(Int(player.time)) d=\(Int(player.duration)) on=\(player.isPlaying) msg=\(library.message ?? "-")") }
+            @MainActor func now(_ t: String) { log("\(t): \(player.current?.title ?? "-") t=\(Int(player.time)) d=\(Int(player.duration)) on=\(player.isPlaying) msg=\(library.message ?? "-")") }
             await nap(4); now("s1")
             await shot("turntable"); await nap(2); now("s2")
             player.pause(); await nap(2); now("pause"); player.resume(); await nap(1); now("resume")
