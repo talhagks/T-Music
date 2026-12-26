@@ -55,6 +55,20 @@ final class Library {
             }
         }
         ready = true
+        if !UserDefaults.standard.bool(forKey: "oldListsHidden") {
+            hideOldListSongs()
+            UserDefaults.standard.set(true, forKey: "oldListsHidden")
+        }
+    }
+
+    /// Eski sürümde listeyle gelen şarkılar bir kez gizlenir. Listede olmayan şarkısı da bulunan albüm ayrıca eklenmiştir, kalır.
+    func hideOldListSongs() {
+        let listed = Set(playlists.flatMap(\.items))
+        let kept = Set(items.filter { $0.service != nil && !listed.contains($0.id) }.map(\.album))
+        for i in items.indices where items[i].service != nil && listed.contains(items[i].id) && !kept.contains(items[i].album) {
+            items[i].listOnly = true
+        }
+        save()
     }
 
     func save() {
