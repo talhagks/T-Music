@@ -1,0 +1,12 @@
+on: push
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        g: ["1303 1545","1309 1310","1301 1324","1488 1489","1318 1502","1304 1512","1321 1487","1533 1483"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scan.py ${{ matrix.g }}
