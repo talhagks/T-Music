@@ -32,6 +32,7 @@ yeniden derlemen gerekir.
 - **+ > Bağlantıdan albüm ekle**: archive.org albüm sayfası ya da doğrudan zip / MP3 bağlantısı.
   Spotify ve YouTube gibi siteler dosya vermediği için desteklenmez.
 - **+ > Spotify'dan ekle**: şarkı, albüm ya da çalma listesi. Premium ve Spotify uygulaması gerekir; sesi Spotify çalar.
+  Çalma listesinden gelen şarkılar yalnızca Listeler'de görünür; liste menüsünden değiştirilebilir.
   İlk seferde [Spotify geliştirici sayfasında](https://developer.spotify.com/dashboard) uygulama kaydı aç
   (Web API, Redirect URI: `tmusic://spotify`) ve Client ID'yi uygulamaya yapıştır.
 - **+ > Apple Music'ten ekle**: abonelikle internetten çalar, dosya inmez.

@@ -98,6 +98,11 @@ struct PlaylistView: View {
                             name = list.name
                             renaming = true
                         }
+                        let hidden = !items.isEmpty && items.allSatisfy { $0.listOnly == true }
+                        Button(hidden ? "Müzik bölümünde göster" : "Müzik bölümünden gizle", systemImage: hidden ? "eye" : "eye.slash") {
+                            library.setListOnly(!hidden, for: list)
+                        }
+                        .disabled(items.isEmpty)
                         Button("Listeyi sil", systemImage: "trash", role: .destructive) { deleting = true }
                     }
                 }
@@ -110,7 +115,7 @@ struct PlaylistView: View {
                 }
                 Button("Vazgeç", role: .cancel) {}
             }
-            .confirmationDialog("“\(list.name)” silinsin mi? Parçalar kitaplığında kalır.", isPresented: $deleting, titleVisibility: .visible) {
+            .confirmationDialog("“\(list.name)” silinsin mi? \(items.contains { $0.listOnly == true && $0.service != nil } ? "Yalnızca bu listede olan Spotify şarkıları da kaldırılır." : "Parçalar kitaplığında kalır.")", isPresented: $deleting, titleVisibility: .visible) {
                 Button("Listeyi sil", role: .destructive) {
                     dismiss()
                     library.playlists.removeAll { $0.id == id }

@@ -11,7 +11,12 @@ final class Library {
     static let shared = Library()
 
     private(set) var items: [MediaItem] = []
-    var playlists: [Playlist] = [] { didSet { save() } }
+    var playlists: [Playlist] = [] {
+        didSet {
+            save()
+            Task { dropOrphans() }
+        }
+    }
     /// Takip edilen podcast'ler.
     var shows: [Show] = [] { didSet { save() } }
     private(set) var isImporting = false
@@ -71,7 +76,7 @@ final class Library {
     }
 
     func list(_ kind: MediaKind, search: String, sort: SortOrder) -> [MediaItem] {
-        items.filter { $0.kind == kind && Self.matches($0, search) }.sorted { a, b in
+        items.filter { $0.kind == kind && $0.listOnly != true && Self.matches($0, search) }.sorted { a, b in
             switch sort {
             case .newest: return a.added > b.added
             case .title: return a.title.localizedStandardCompare(b.title) == .orderedAscending
@@ -148,7 +153,7 @@ final class Library {
 
     private func groups(search: String, by key: KeyPath<MediaItem, String>, prefix: String,
                         subtitle: ([MediaItem]) -> String) -> [MediaGroup] {
-        let music = items.filter { $0.kind == .music && !$0[keyPath: key].isEmpty && Self.matches($0, search) }
+        let music = items.filter { $0.kind == .music && $0.listOnly != true && !$0[keyPath: key].isEmpty && Self.matches($0, search) }
         return Dictionary(grouping: music) { $0[keyPath: key] }
             .map { name, items in
                 // Albüm sırası çoğunlukla dosya adındaki numaradadır.
@@ -225,9 +230,15 @@ final class Library {
     }
 
     /// Apple Music ya da Spotify şarkılarını ekler; zaten ekli olanları atlar.
-    func addStream(_ songs: [StreamSong]) async {
+    /// `playlist` verilirse şarkılar yalnızca o listede görünür.
+    func addStream(_ songs: [StreamSong], playlist: String? = nil) async {
         var covers: [String: [UUID]] = [:]
-        for song in songs where !items.contains(where: { $0.service == song.service && $0.remoteID == song.id }) {
+        for song in songs {
+            if let i = items.firstIndex(where: { $0.service == song.service && $0.remoteID == song.id }) {
+                // Listeden bilinen şarkı şimdi ayrıca eklendi.
+                if playlist == nil { items[i].listOnly = nil }
+                continue
+            }
             // Dosya adı yerine geçen sıra, albüm sıralamasını sağlar.
             var item = MediaItem(file: String(format: "%d-%03d ", song.disc, song.track) + "\(song.service.rawValue):\(song.id)", title: song.title)
             item.artist = song.artist
@@ -235,8 +246,17 @@ final class Library {
             item.duration = song.duration
             item.service = song.service
             item.remoteID = song.id
+            if playlist != nil { item.listOnly = true }
             items.append(item)
             covers[song.art, default: []].append(item.id)
+        }
+        if let playlist {
+            let ids = songs.compactMap { song in items.first { $0.service == song.service && $0.remoteID == song.id }?.id }
+            if let i = playlists.firstIndex(where: { $0.name == playlist }) {
+                playlists[i].items += ids.filter { !playlists[i].items.contains($0) }
+            } else {
+                playlists.append(Playlist(name: playlist, items: ids))
+            }
         }
         save()
         for (address, ids) in covers {
@@ -244,6 +264,22 @@ final class Library {
                 await setArt(image, for: ids)
             }
         }
+    }
+
+    func setListOnly(_ on: Bool, for playlist: Playlist) {
+        for i in items.indices where playlist.items.contains(items[i].id) { items[i].listOnly = on ? true : nil }
+        save()
+    }
+
+    /// Hiçbir listede kalmayan gizli parça ortada kaybolmasın: Spotify şarkısı kaldırılır, dosyası ya da kalbi olan yeniden görünür.
+    private func dropOrphans() {
+        let listed = Set(playlists.flatMap(\.items))
+        let orphans = items.filter { $0.listOnly == true && !listed.contains($0.id) }
+        guard !orphans.isEmpty else { return }
+        let gone = Set(orphans.filter { $0.service != nil && !$0.favorite }.map(\.id))
+        for i in items.indices where items[i].listOnly == true && !listed.contains(items[i].id) { items[i].listOnly = nil }
+        gone.forEach { Player.shared.remove($0) }
+        if gone.isEmpty { save() } else { forget(gone) }
     }
 
     // MARK: Videodan şarkı

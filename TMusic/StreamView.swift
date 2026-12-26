@@ -145,7 +145,7 @@ private struct StreamSongRow: View {
     let song: StreamSong
 
     var body: some View {
-        let added = library.items.contains { $0.service == song.service && $0.remoteID == song.id }
+        let added = library.items.contains { $0.service == song.service && $0.remoteID == song.id && $0.listOnly != true }
         HStack {
             StreamRow(art: song.art, title: song.title, detail: "\(song.artist), \(timeText(song.duration))")
             Spacer(minLength: 0)
@@ -172,7 +172,10 @@ private struct StreamAlbumView: View {
     var body: some View {
         let ids = Set(songs.map(\.id))
         let owned = library.items.filter { $0.service == album.service && $0.remoteID.map(ids.contains) == true }
-        let complete = !songs.isEmpty && owned.count >= songs.count
+        let listed = Set(library.playlists.first { $0.name == album.title }?.items ?? [])
+        // Listede olmak, albümün eklenmiş olduğu anlamına gelmez.
+        let present = owned.filter { album.isPlaylist ? listed.contains($0.id) : $0.listOnly != true }
+        let complete = !songs.isEmpty && present.count >= songs.count
         List {
             VStack(spacing: 14) {
                 RemoteArt(address: album.art, radius: 12, icon: "music.note").frame(width: 200, height: 200)
@@ -181,7 +184,7 @@ private struct StreamAlbumView: View {
                     Text(album.artist).foregroundStyle(.secondary)
                 }
                 if !songs.isEmpty {
-                    Button { if complete { play(owned) } else { Task { await add() } } } label: {
+                    Button { if complete { play(owned) } else { Task { await library.addStream(songs, playlist: album.isPlaylist ? album.title : nil) } } } label: {
                         HStack(spacing: 8) {
                             Image(systemName: complete ? "opticaldisc" : "plus")
                             Text(complete ? (album.isPlaylist ? "Çal" : "Plağı çal") : (album.isPlaylist ? "Listeyi ekle" : "Albümü ekle"))
@@ -220,17 +223,6 @@ private struct StreamAlbumView: View {
             if !(error is CancellationError), (error as? URLError)?.code != .cancelled { problem = error.localizedDescription }
         }
         loading = false
-    }
-
-    private func add() async {
-        await library.addStream(songs)
-        guard album.isPlaylist else { return }
-        let ids = songs.compactMap { song in library.items.first { $0.service == song.service && $0.remoteID == song.id }?.id }
-        if let i = library.playlists.firstIndex(where: { $0.name == album.title }) {
-            library.playlists[i].items += ids.filter { !library.playlists[i].items.contains($0) }
-        } else {
-            library.playlists.append(Playlist(name: album.title, items: ids))
-        }
     }
 
     private func play(_ owned: [MediaItem]) {

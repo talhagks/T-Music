@@ -14,7 +14,7 @@ struct MusicView: View {
 
     var body: some View {
         Group {
-            if !library.items.contains(where: { $0.kind == .music }) {
+            if !library.items.contains(where: { $0.kind == .music && $0.listOnly != true }) {
                 EmptyLibrary(title: "Henüz müzik yok", text: "Dosyalar uygulamasından MP3’lerini seç.", kinds: [.music])
             } else if section == .songs {
                 songs

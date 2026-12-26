@@ -30,7 +30,7 @@ struct HomeView: View {
 
     private var content: some View {
         let recent = library.recentlyPlayed
-        let added = library.items.sorted { $0.added > $1.added }
+        let added = library.items.filter { $0.listOnly != true }.sorted { $0.added > $1.added }
         let tiles = Array((recent + added.filter { $0.lastPlayed == nil }).prefix(width == .regular ? 8 : 6))
         let albums = library.albums()
         let artists = library.artists()
