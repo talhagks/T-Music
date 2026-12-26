@@ -48,6 +48,7 @@ struct RootView: View {
             if phase == .active { Task { await library.scan() } } else { player.savePosition() }
         }
         .onOpenURL { url in
+            if Spotify.isReturn(url) { return }
             Task { await library.importFiles([url], as: tab == .podcasts ? .podcast : .music) }
         }
     }

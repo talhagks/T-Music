@@ -34,7 +34,7 @@ yeniden derlemen gerekir.
 - **+ > Spotify'dan ekle**: şarkı, albüm ya da çalma listesi. Premium ve Spotify uygulaması gerekir; sesi Spotify çalar.
   Çalma listesinden gelen şarkılar yalnızca Listeler'de görünür; liste menüsünden değiştirilebilir.
   İlk seferde [Spotify geliştirici sayfasında](https://developer.spotify.com/dashboard) uygulama kaydı aç
-  (Web API, Redirect URI: `tmusic://spotify`) ve Client ID'yi uygulamaya yapıştır.
+  (Web API ve iOS, Redirect URI: `tmusic://spotify`, iOS app bundle: `com.talhagks.tmusic`) ve Client ID'yi uygulamaya yapıştır.
   Uyku zamanlayıcısı Spotify şarkılarında çalışmaz.
 - **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
   Apple Music aboneliğiyle inen şarkılar buradan eklenemez.

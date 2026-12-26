@@ -165,7 +165,7 @@ final class Once<Value: Sendable>: @unchecked Sendable {
             }
             if !opened {
                 opened = true
-                guard await UIApplication.shared.open(URL(string: "spotify:")!) else {
+                guard await Spotify.shared.wake(playing: song) else {
                     throw RemoteFailure("Spotify uygulaması yüklü değil. App Store’dan yükleyip aynı hesapla giriş yap.")
                 }
             }

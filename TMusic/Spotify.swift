@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import Observation
 import Security
+import SpotifyiOS
 import UIKit
 
 /// Spotify hesabı ve Web API istekleri. Client ID'yi kullanıcı kendi geliştirici sayfasından alır.
@@ -132,6 +133,23 @@ final class Spotify: NSObject, ASWebAuthenticationPresentationContextProviding {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
     }
+
+    // MARK: Uyandırma
+
+    @ObservationIgnored private var waker: SPTAppRemote?
+
+    /// Uyuyan Spotify'ı şarkıyla açar; Spotify ardından T-Music'e kendisi döner. Spotify yüklü değilse false.
+    func wake(playing song: String) async -> Bool {
+        let settings = SPTConfiguration(clientID: clientID, redirectURL: URL(string: Self.redirect)!)
+        let remote = SPTAppRemote(configuration: settings, logLevel: .none)
+        waker = remote
+        let answer = Once<Bool>()
+        remote.authorizeAndPlayURI("spotify:track:\(song)") { answer.finish($0) }
+        return await answer.value()
+    }
+
+    /// Spotify'dan dönüş adresi mi? Kumanda Web API ile yapıldığı için içeriği gerekmez.
+    nonisolated static func isReturn(_ url: URL) -> Bool { url.scheme?.lowercased() == "tmusic" }
 
     // MARK: İstekler
 
