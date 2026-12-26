@@ -141,7 +141,7 @@ struct NowPlayingView: View {
                 if showSubtitles { SubtitleLine(item: item).frame(maxHeight: 130) }
             }
         } else if item.kind == .podcast ? showSubtitles : showLyrics {
-            SubtitleList(item: item).id(item.id).frame(maxWidth: 700)
+            SubtitleList(item: item).id(item.id).frame(maxWidth: 700).padding(.bottom, 16)
         } else if player.vinyl {
             Turntable(item: item)
                 .frame(maxWidth: 620, maxHeight: 620)
