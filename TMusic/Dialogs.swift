@@ -10,7 +10,7 @@ final class Dialogs {
     var deleting: MediaItem?
     var album: AlbumDraft?
     var purchases = false
-    var appleMusic = false
+    var stream: StreamService?
     var findPodcast: PodcastQuery?
     var picking = false
     private(set) var pickingKind = MediaKind.music
@@ -44,8 +44,8 @@ struct DialogHost: ViewModifier {
             .sheet(isPresented: Binding(get: { active && dialogs.purchases }, set: { dialogs.purchases = $0 })) {
                 PurchasesView().modifier(MessageAlert(active: true))
             }
-            .sheet(isPresented: Binding(get: { active && dialogs.appleMusic }, set: { dialogs.appleMusic = $0 })) {
-                AppleMusicView().modifier(MessageAlert(active: true))
+            .sheet(item: Binding(get: { active ? dialogs.stream : nil }, set: { dialogs.stream = $0 })) {
+                StreamView(service: $0).modifier(MessageAlert(active: true))
             }
             .alert("Silinsin mi?", isPresented: Binding(
                 get: { active && dialogs.deleting != nil },
@@ -54,8 +54,8 @@ struct DialogHost: ViewModifier {
                 Button("Sil", role: .destructive) { library.delete(item) }
                 Button("Vazgeç", role: .cancel) {}
             } message: { item in
-                Text(item.apple == nil ? "“\(item.title)” bu cihazdaki T-Music klasöründen silinecek."
-                     : "“\(item.title)” T-Music’ten kaldırılacak. Apple Music kitaplığın değişmez.")
+                Text(item.service == nil ? "“\(item.title)” bu cihazdaki T-Music klasöründen silinecek."
+                     : "“\(item.title)” T-Music’ten kaldırılacak. \(item.service?.title ?? "") kitaplığın değişmez.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
                           allowedContentTypes: [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
@@ -69,7 +69,7 @@ struct DialogHost: ViewModifier {
             }
             .background {
                 // Ayrı görünümde: aynı görünümdeki iki uyarı birbirini engelleyebilir.
-                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases && !dialogs.appleMusic && dialogs.findPodcast == nil))
+                Color.clear.modifier(MessageAlert(active: active && dialogs.album == nil && !dialogs.purchases && dialogs.stream == nil && dialogs.findPodcast == nil))
             }
     }
 }
@@ -102,7 +102,7 @@ struct EditView: View {
                 TextField("Ad", text: $item.title)
                 TextField(item.kind == .music ? "Sanatçı" : "Program", text: $item.artist)
                 TextField("Albüm", text: $item.album)
-                if item.apple == nil {
+                if item.service == nil {
                     Picker("Bölüm", selection: $item.kind) {
                         ForEach(MediaKind.allCases) { Text($0.title).tag($0) }
                     }

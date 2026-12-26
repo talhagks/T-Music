@@ -186,7 +186,10 @@ final class Library {
     private func forget(_ ids: Set<UUID>) {
         items.removeAll { ids.contains($0.id) }
         for i in playlists.indices { playlists[i].items.removeAll { ids.contains($0) } }
-        for id in ids { try? FileManager.default.removeItem(at: Self.artURL(id)) }
+        for id in ids {
+            try? FileManager.default.removeItem(at: Self.artURL(id))
+            Subtitles.shared.remove(id)
+        }
         save()
     }
 
@@ -221,16 +224,17 @@ final class Library {
         Player.shared.updateNowPlaying()
     }
 
-    /// Apple Music şarkılarını ekler; zaten ekli olanları atlar.
-    func addApple(_ songs: [AppleSong]) async {
+    /// Apple Music ya da Spotify şarkılarını ekler; zaten ekli olanları atlar.
+    func addStream(_ songs: [StreamSong]) async {
         var covers: [String: [UUID]] = [:]
-        for song in songs where !items.contains(where: { $0.apple == song.id }) {
+        for song in songs where !items.contains(where: { $0.service == song.service && $0.remoteID == song.id }) {
             // Dosya adı yerine geçen sıra, albüm sıralamasını sağlar.
-            var item = MediaItem(file: String(format: "apple:%d-%03d ", song.disc, song.track) + song.id, title: song.title)
+            var item = MediaItem(file: String(format: "%d-%03d ", song.disc, song.track) + "\(song.service.rawValue):\(song.id)", title: song.title)
             item.artist = song.artist
             item.album = song.album
             item.duration = song.duration
-            item.apple = song.id
+            item.service = song.service
+            item.remoteID = song.id
             items.append(item)
             covers[song.art, default: []].append(item.id)
         }
@@ -361,7 +365,7 @@ final class Library {
 
     private func performScan() async {
         guard let files = await Task.detached(operation: { Self.mediaFiles() }).value else { return }
-        let gone = Set(items.filter { $0.apple == nil && !files.contains($0.file) }.map(\.id))
+        let gone = Set(items.filter { $0.service == nil && !files.contains($0.file) }.map(\.id))
         if !gone.isEmpty {
             gone.forEach { Player.shared.remove($0) }
             forget(gone)

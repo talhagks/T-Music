@@ -16,6 +16,9 @@ struct Episode: Codable, Hashable, Identifiable {
     var date: Date?
     var duration: Double
     var art: String
+    /// Yayının verdiği altyazı dosyası.
+    var transcript: String?
+    var language: String?
 
     var isVideo: Bool { type.hasPrefix("video") }
     var fileExtension: String {
@@ -119,6 +122,7 @@ private final class FeedParser: NSObject, XMLParserDelegate {
     private var text = ""
     private var item: [String: String]?
     private var sawChannel = false
+    private var language: String?
 
     private let formats: [DateFormatter] = ["EEE, d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss Z"].map {
         let formatter = DateFormatter()
@@ -149,6 +153,14 @@ private final class FeedParser: NSObject, XMLParserDelegate {
         case "enclosure":
             item?["url"] = attributes["url"]
             item?["type"] = attributes["type"]
+        case "podcast:transcript":
+            let type = (attributes["type"] ?? "").lowercased()
+            // En kolay okunan biçimi seç; düz HTML'de zaman bilgisi yok.
+            let rank = type.contains("vtt") ? 3 : type.contains("srt") || type.contains("subrip") ? 2 : type.contains("json") ? 1 : 0
+            if rank > Int(item?["rank"] ?? "0") ?? 0, let url = attributes["url"] {
+                item?["rank"] = String(rank)
+                item?["transcript"] = url
+            }
         case "itunes:image":
             if item != nil { item?["art"] = attributes["href"] } else if show.art.isEmpty { show.art = attributes["href"] ?? "" }
         default: break
@@ -168,6 +180,7 @@ private final class FeedParser: NSObject, XMLParserDelegate {
             if ["title", "guid", "pubDate", "itunes:duration"].contains(name) { item?[name] = value }
         } else if path.last == "channel" {
             if name == "title" { show.title = value }
+            if name == "language", !value.isEmpty { language = value }
             if name == "itunes:author" { show.author = value }
         }
     }
@@ -183,7 +196,8 @@ private final class FeedParser: NSObject, XMLParserDelegate {
             id: guid.isEmpty ? url : guid,
             title: item["title"] ?? "Bölüm", url: url, type: type,
             date: formats.lazy.compactMap { $0.date(from: stamp) }.first,
-            duration: Self.seconds(item["itunes:duration"] ?? ""), art: item["art"] ?? ""))
+            duration: Self.seconds(item["itunes:duration"] ?? ""), art: item["art"] ?? "",
+            transcript: item["transcript"], language: language))
     }
 
     private static func seconds(_ text: String) -> Double {

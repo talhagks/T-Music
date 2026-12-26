@@ -31,12 +31,16 @@ yeniden derlemen gerekir.
 - **+ > Albüm ekle**: ad, sanatçı, kapak ve şarkıları seçerek albüm oluştur.
 - **+ > Bağlantıdan albüm ekle**: archive.org albüm sayfası ya da doğrudan zip / MP3 bağlantısı.
   Spotify ve YouTube gibi siteler dosya vermediği için desteklenmez.
-- **+ > Apple Music'ten ekle**: şarkı ya da albüm ara veya music.apple.com bağlantısı yapıştır.
-  Abonelikle internetten çalar, dosya inmez. Uyku zamanlayıcısı bu şarkılarda çalışmaz.
+- **+ > Spotify'dan ekle**: şarkı, albüm ya da çalma listesi. Premium ve Spotify uygulaması gerekir; sesi Spotify çalar.
+  İlk seferde [Spotify geliştirici sayfasında](https://developer.spotify.com/dashboard) uygulama kaydı aç
+  (Web API, Redirect URI: `tmusic://spotify`) ve Client ID'yi uygulamaya yapıştır.
+- **+ > Apple Music'ten ekle**: abonelikle internetten çalar, dosya inmez.
+  Uyku zamanlayıcısı Spotify ve Apple Music şarkılarında çalışmaz.
 - **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
   Apple Music aboneliğiyle inen şarkılar buradan eklenemez.
 - **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
   Bölümler arka planda iner. Ücretli abonelik bölümleri desteklenmez.
+  Altyazı yayından gelir; yoksa iOS 26 ve üstünde cihazda hazırlanır. Oynatıcıdaki konuşma balonuyla açılır.
 
 Videolar Podcast bölümüne girer. MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
 Uygulamayı silersen içindeki dosyalar da silinir; yeni sürümü eskisinin üstüne kur.

@@ -107,8 +107,8 @@ struct ItemActions: View {
                 }
             }
         }
-        if let id = item.apple {
-            if let url = URL(string: "https://music.apple.com/song/\(id)") { ShareLink("Paylaş", item: url) }
+        if let service = item.service {
+            if let url = service.link(item.remoteID ?? "") { ShareLink("Paylaş", item: url) }
         } else {
             ShareLink("Paylaş", item: library.url(item))
         }
@@ -146,8 +146,8 @@ struct TrackRow: View {
                             if item.favorite {
                                 Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Color.accentColor).accessibilityLabel("Favori")
                             }
-                            if item.apple != nil {
-                                Image(systemName: "cloud").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("Apple Music")
+                            if let service = item.service {
+                                Image(systemName: service.icon).font(.caption2).foregroundStyle(.secondary).accessibilityLabel(service.title)
                             }
                             Text(item.artist.isEmpty ? "Bilinmeyen sanatçı" : item.artist).foregroundStyle(.secondary)
                         }
@@ -258,7 +258,8 @@ struct AddButton: ToolbarContent {
             } else {
                 Menu("Ekle", systemImage: "plus") {
                     Button("Müzik ekle", systemImage: "music.note") { Dialogs.shared.pick(.music) }
-                    Button("Apple Music’ten ekle", systemImage: "cloud") { Dialogs.shared.appleMusic = true }
+                    Button("Spotify’dan ekle", systemImage: StreamService.spotify.icon) { Dialogs.shared.stream = .spotify }
+                    Button("Apple Music’ten ekle", systemImage: StreamService.apple.icon) { Dialogs.shared.stream = .apple }
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
@@ -306,7 +307,7 @@ struct EmptyLibrary: View {
                     }
                 }
                 if kinds.contains(.music) {
-                    Button("Apple Music’ten ekle", systemImage: "cloud") { dialogs.appleMusic = true }.font(.headline)
+                    Button("Spotify’dan ekle", systemImage: StreamService.spotify.icon) { dialogs.stream = .spotify }.font(.headline)
                 }
                 if kinds.contains(.podcast) {
                     Button("Podcast ara", systemImage: "magnifyingglass") { dialogs.findPodcast = PodcastQuery() }.font(.headline)

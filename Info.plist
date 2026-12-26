@@ -6,6 +6,8 @@
 	<array><string>audio</string></array>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Apple Music şarkılarını çalmak ve iTunes Store’dan satın aldıklarını eklemek için.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Podcast’lerin altyazısını cihazında hazırlamak için.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

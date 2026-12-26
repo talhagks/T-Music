@@ -9,6 +9,7 @@ struct TMusicApp: App {
                 .environment(Player.shared)
                 .environment(Dialogs.shared)
                 .environment(EpisodeDownloads.shared)
+                .environment(Subtitles.shared)
                 .environment(\.locale, Locale(identifier: "tr"))
         }
         // Uygulama kapalıyken biten indirmeleri kitaplığa ekle.

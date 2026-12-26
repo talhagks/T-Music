@@ -75,6 +75,7 @@ final class EpisodeDownloads: NSObject {
             $0.kind = .podcast
             $0.episode = job.episode.id
         }
+        Task { await Subtitles.shared.prepare(id, episode: job.episode) }
         guard library.item(id)?.isVideo == false else { return }
         let address = job.episode.art.isEmpty ? job.show.art : job.episode.art
         if let url = URL(string: PodcastService.secure(address)),

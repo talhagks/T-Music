@@ -61,6 +61,7 @@ struct NowPlayingView: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
     @State private var showQueue = false
+    @AppStorage("subtitles") private var showSubtitles = false
 
     var body: some View {
         GeometryReader { geo in
@@ -112,7 +113,10 @@ struct NowPlayingView: View {
             Spacer()
             Text(item.album.isEmpty ? "Şimdi çalıyor" : item.album).font(.subheadline.weight(.semibold)).lineLimit(1)
             Spacer()
-            if !item.isVideo {
+            if item.kind == .podcast {
+                Button { showSubtitles.toggle() } label: { icon(showSubtitles ? "captions.bubble.fill" : "captions.bubble") }
+                    .accessibilityLabel(showSubtitles ? "Altyazıyı kapat" : "Altyazıyı aç")
+            } else if !item.isVideo {
                 Button { player.vinyl.toggle() } label: { icon(player.vinyl ? "photo" : "opticaldisc") }
                     .accessibilityLabel(player.vinyl ? "Kapağı göster" : "Pikabı göster")
             }
@@ -125,8 +129,13 @@ struct NowPlayingView: View {
 
     @ViewBuilder private func stage(_ item: MediaItem) -> some View {
         if item.isVideo {
-            VideoView(player: player.av).aspectRatio(16 / 9, contentMode: .fit)
-                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+            VStack(spacing: 16) {
+                VideoView(player: player.av).aspectRatio(16 / 9, contentMode: .fit)
+                    .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                if showSubtitles { SubtitleLine(item: item).frame(maxHeight: 130) }
+            }
+        } else if item.kind == .podcast, showSubtitles {
+            SubtitleList(item: item).frame(maxWidth: 700)
         } else if player.vinyl {
             Turntable(item: item)
                 .frame(maxWidth: 620, maxHeight: 620)
@@ -204,8 +213,8 @@ struct NowPlayingView: View {
                 .accessibilityLabel("Tekrar")
                 .accessibilityValue(["Kapalı", "Tümü", "Tek parça"][player.repeatMode.rawValue])
                 Spacer()
-                // Apple Music'i sistem çaldığı için uygulama arka plandayken zamanlayıcı işlemez.
-                if item.apple == nil {
+                // Bu parçaları başka uygulama çaldığı için uygulama arka plandayken zamanlayıcı işlemez.
+                if item.service == nil {
                     sleepMenu
                     Spacer()
                 }

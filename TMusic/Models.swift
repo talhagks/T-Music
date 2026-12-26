@@ -23,8 +23,9 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var lastPlayed: Date?
     /// İnternetten indirilen podcast bölümünün kimliği.
     var episode: String?
-    /// Apple Music şarkı kimliği. Bu parçaların dosyası yoktur, abonelikle internetten çalar.
-    var apple: String?
+    /// Apple Music ya da Spotify parçası ve oradaki kimliği. Bu parçaların dosyası yoktur.
+    var service: StreamService?
+    var remoteID: String?
 
     var progress: Double { duration > 0 ? min(1, position / duration) : 0 }
     var inProgress: Bool { kind == .podcast && !finished && position > 5 }
