@@ -41,7 +41,8 @@ yeniden derlemen gerekir.
 - **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
   Bölümler arka planda iner. Ücretli abonelik bölümleri desteklenmez.
   Altyazı yayından gelir; yoksa iOS 26 ve üstünde cihazda hazırlanır. Oynatıcıdaki konuşma balonuyla açılır.
-- **+ > Videoyu şarkıya dönüştür**: Dosyalar'daki bir videonun sesini M4A şarkı olarak ekler.
+- **+ > Video ekle veya şarkıya dönüştür**: doğrudan video bağlantısını ya da Dosyalar'daki videoyu şarkı (M4A) veya
+  video olarak ekler. YouTube bağlantıları desteklenmez.
 
 Şarkı sözleri oynatıcıdaki tırnaklı balonla açılır. Dosyanın içinde söz yoksa şarkının ve sanatçının adıyla
 [LRCLIB](https://lrclib.net) arşivinde aranır.

@@ -266,7 +266,7 @@ struct AddButton: ToolbarContent {
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
-                    Button("Videoyu şarkıya dönüştür", systemImage: "waveform") { Dialogs.shared.pick(.music, converting: true) }
+                    Button("Video ekle veya şarkıya dönüştür", systemImage: "waveform") { Dialogs.shared.convert = true }
                     Button("Podcast ara veya bağlantı yapıştır", systemImage: "magnifyingglass") { Dialogs.shared.findPodcast = PodcastQuery() }
                     Button("Dosyalar’dan podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
                 }

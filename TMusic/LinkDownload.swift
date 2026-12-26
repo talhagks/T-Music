@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import UniformTypeIdentifiers
 
 /// Bağlantıdan albüm indirir: doğrudan ses/zip bağlantıları ve archive.org albüm sayfaları.
 struct LinkDownload {
@@ -65,6 +66,10 @@ struct LinkDownload {
         if response.mimeType == "text/html" { throw Failure.page }
         var name = ((response.suggestedFilename ?? url.lastPathComponent) as NSString).lastPathComponent
         if response.mimeType?.contains("zip") == true, !name.lowercased().hasSuffix(".zip") { name += ".zip" }
+        // Uzantısız adreslerde türü sitenin bildirdiğinden al.
+        if UTType(filenameExtension: (name as NSString).pathExtension)?.isDynamic != false,
+           let type = response.mimeType.flatMap({ UTType(mimeType: $0) }), type.conforms(to: .audiovisualContent),
+           let ending = type.preferredFilenameExtension { name += "." + ending }
         try FileManager.default.moveItem(at: saved, to: folder.appending(path: name))
         return Album(name: name.lowercased().hasSuffix(".zip") ? (name as NSString).deletingPathExtension : "", folder: folder)
     }
