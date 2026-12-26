@@ -41,6 +41,10 @@ yeniden derlemen gerekir.
 - **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
   Bölümler arka planda iner. Ücretli abonelik bölümleri desteklenmez.
   Altyazı yayından gelir; yoksa iOS 26 ve üstünde cihazda hazırlanır. Oynatıcıdaki konuşma balonuyla açılır.
+- **+ > Videoyu şarkıya dönüştür**: Dosyalar'daki bir videonun sesini M4A şarkı olarak ekler.
+
+Şarkı sözleri oynatıcıdaki tırnaklı balonla açılır. Dosyanın içinde söz yoksa şarkının ve sanatçının adıyla
+[LRCLIB](https://lrclib.net) arşivinde aranır.
 
 Videolar Podcast bölümüne girer. MP3, M4A, WAV, FLAC, MP4 ve MOV çalar; MKV, AVI ve WebM çalmaz.
 Uygulamayı silersen içindeki dosyalar da silinir; yeni sürümü eskisinin üstüne kur.

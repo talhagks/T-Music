@@ -15,6 +15,9 @@ final class Subtitles {
     static let shared = Subtitles()
     /// Hazırlanan parça -> 0...1
     private(set) var progress: [UUID: Double] = [:]
+    /// Sözü aranan şarkılar ve bulunamayanların nedeni.
+    private(set) var searching: Set<UUID> = []
+    private(set) var lyricProblem: [UUID: String] = [:]
     private var loaded: [UUID: [Cue]] = [:]
     @ObservationIgnored private var missing: Set<UUID> = []
     @ObservationIgnored private var last: Task<Void, Never>?
@@ -60,6 +63,23 @@ final class Subtitles {
             if !cues.isEmpty { return save(cues, for: id) }
         }
         create(id, language: episode.language, quiet: true)
+    }
+
+    /// Şarkı sözünü bir kez arar; bulunan söz cihazda saklanır.
+    func findLyrics(_ item: MediaItem, again: Bool = false) async {
+        guard cues(item.id).isEmpty, !searching.contains(item.id), again || lyricProblem[item.id] == nil else { return }
+        searching.insert(item.id)
+        lyricProblem[item.id] = nil
+        defer { searching.remove(item.id) }
+        do {
+            let found = try await Lyrics.find(title: item.title, artist: item.artist, album: item.album, duration: item.duration,
+                                              file: item.service == nil ? Library.shared.url(item) : nil)
+            if found.isEmpty { lyricProblem[item.id] = "Bu şarkının sözü bulunamadı." }
+            else if Library.shared.item(item.id) != nil { save(found, for: item.id) }
+        } catch {
+            // Şarkı değişince arama iptal olur; geri dönünce yeniden denensin.
+            if !(error is CancellationError), (error as? URLError)?.code != .cancelled { lyricProblem[item.id] = error.localizedDescription }
+        }
     }
 
     /// `quiet`: kendiliğinden başlayan işte hata penceresi çıkmasın.
@@ -205,19 +225,20 @@ struct SubtitleList: View {
     var body: some View {
         let cues = subtitles.cues(item.id)
         if cues.isEmpty {
-            SubtitleEmpty(item: item)
+            if item.kind == .music { LyricsEmpty(item: item) } else { SubtitleEmpty(item: item) }
         } else {
-            let now = cues.lastIndex { $0.start <= player.time + 0.2 }
+            let timed = cues[0].start >= 0
+            let now = timed ? cues.lastIndex { $0.start <= player.time + 0.2 } : nil
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(cues.indices, id: \.self) { i in
                             Button { player.seek(to: cues[i].start) } label: {
                                 Text(cues[i].text).font(.title3.weight(.semibold)).multilineTextAlignment(.leading)
-                                    .opacity(i == now ? 1 : 0.45)
+                                    .opacity(i == now || !timed ? 1 : 0.45)
                                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).id(i)
+                            .buttonStyle(.plain).allowsHitTesting(timed).id(i)
                         }
                     }
                     .padding(.vertical, 40)
@@ -247,6 +268,25 @@ struct SubtitleLine: View {
                 .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 84, alignment: .top).padding(.horizontal, 20)
         }
+    }
+}
+
+private struct LyricsEmpty: View {
+    @Environment(Subtitles.self) private var subtitles
+    let item: MediaItem
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let problem = subtitles.lyricProblem[item.id] {
+                Text(problem).font(.headline)
+                Button("Yeniden ara") { Task { await subtitles.findLyrics(item, again: true) } }.buttonStyle(.bordered)
+            } else {
+                ProgressView("Sözler aranıyor")
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: item.id) { await subtitles.findLyrics(item) }
     }
 }
 

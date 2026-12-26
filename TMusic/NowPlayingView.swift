@@ -62,6 +62,7 @@ struct NowPlayingView: View {
     @Environment(Player.self) private var player
     @State private var showQueue = false
     @AppStorage("subtitles") private var showSubtitles = false
+    @AppStorage("lyrics") private var showLyrics = false
 
     var body: some View {
         GeometryReader { geo in
@@ -117,7 +118,12 @@ struct NowPlayingView: View {
                 Button { showSubtitles.toggle() } label: { icon(showSubtitles ? "captions.bubble.fill" : "captions.bubble") }
                     .accessibilityLabel(showSubtitles ? "Altyazıyı kapat" : "Altyazıyı aç")
             } else if !item.isVideo {
-                Button { player.vinyl.toggle() } label: { icon(player.vinyl ? "photo" : "opticaldisc") }
+                Button { showLyrics.toggle() } label: { icon(showLyrics ? "quote.bubble.fill" : "quote.bubble") }
+                    .accessibilityLabel(showLyrics ? "Sözleri kapat" : "Sözleri göster")
+                Button {
+                    // Sözler açıkken bu düğme görünür bir şey yapsın.
+                    if showLyrics { showLyrics = false } else { player.vinyl.toggle() }
+                } label: { icon(player.vinyl ? "photo" : "opticaldisc") }
                     .accessibilityLabel(player.vinyl ? "Kapağı göster" : "Pikabı göster")
             }
             RoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay")
@@ -134,8 +140,8 @@ struct NowPlayingView: View {
                     .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
                 if showSubtitles { SubtitleLine(item: item).frame(maxHeight: 130) }
             }
-        } else if item.kind == .podcast, showSubtitles {
-            SubtitleList(item: item).frame(maxWidth: 700)
+        } else if item.kind == .podcast ? showSubtitles : showLyrics {
+            SubtitleList(item: item).id(item.id).frame(maxWidth: 700)
         } else if player.vinyl {
             Turntable(item: item)
                 .frame(maxWidth: 620, maxHeight: 620)

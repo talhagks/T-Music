@@ -246,6 +246,51 @@ final class Library {
         }
     }
 
+    // MARK: Videodan şarkı
+
+    /// Videoların sesini M4A şarkı olarak kitaplığa ekler. Videolar değişmez.
+    func extractAudio(_ videos: [URL], like original: MediaItem? = nil) async {
+        importsRunning += 1
+        isImporting = true
+        defer {
+            importsRunning -= 1
+            isImporting = importsRunning > 0
+        }
+        var problems: [String] = []
+        for video in videos {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "Audio-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let file = folder.appending(path: video.deletingPathExtension().lastPathComponent + ".m4a")
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try await Self.exportAudio(video, to: file)
+                guard let id = await importFiles([file], as: .music).first else { continue }
+                if let original {
+                    update(id) {
+                        $0.title = original.title
+                        $0.artist = original.artist
+                    }
+                    if let cover = art(original) { await setArt(cover, for: [id]) }
+                }
+            } catch {
+                problems.append("\(video.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        message = problems.isEmpty ? "Hazır. Şarkıyı Müzik bölümünde bulabilirsin." : "Dönüştürülemeyenler:\n" + problems.joined(separator: "\n")
+    }
+
+    nonisolated private static func exportAudio(_ video: URL, to file: URL) async throws {
+        let scoped = video.startAccessingSecurityScopedResource()
+        defer { if scoped { video.stopAccessingSecurityScopedResource() } }
+        let asset = AVURLAsset(url: video)
+        guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else { throw RemoteFailure("Bu videoda ses yok.") }
+        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else { throw CocoaError(.fileWriteUnknown) }
+        session.outputURL = file
+        session.outputFileType = .m4a
+        await session.export()
+        if session.status != .completed { throw session.error ?? CocoaError(.fileWriteUnknown) }
+    }
+
     // MARK: Dosya ekleme
 
     /// `kind`: ses dosyaları hangi bölüme eklensin. Videolar her zaman podcast olur.

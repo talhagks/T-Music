@@ -99,6 +99,10 @@ struct ItemActions: View {
                 library.playlists.append(Playlist(name: "Liste \(library.playlists.count + 1)", items: [item.id]))
             }
         }
+        if item.isVideo {
+            Button("Şarkıya dönüştür", systemImage: "waveform") { Task { await library.extractAudio([library.url(item)], like: item) } }
+                .disabled(library.isImporting)
+        }
         if item.kind == .podcast {
             Button(item.finished ? "Bitmedi olarak işaretle" : "Bitti olarak işaretle", systemImage: "checkmark.circle") {
                 library.update(item.id) {
@@ -263,6 +267,7 @@ struct AddButton: ToolbarContent {
                     Button("Albüm ekle", systemImage: "square.stack") { Dialogs.shared.album = AlbumDraft() }
                     Button("Bağlantıdan albüm ekle", systemImage: "link") { Dialogs.shared.album = AlbumDraft(fromLink: true) }
                     Button("iTunes’tan aldıklarımı ekle", systemImage: "bag") { Dialogs.shared.purchases = true }
+                    Button("Videoyu şarkıya dönüştür", systemImage: "waveform") { Dialogs.shared.pick(.music, converting: true) }
                     Button("Podcast ara veya bağlantı yapıştır", systemImage: "magnifyingglass") { Dialogs.shared.findPodcast = PodcastQuery() }
                     Button("Dosyalar’dan podcast ekle", systemImage: "play.rectangle") { Dialogs.shared.pick(.podcast) }
                 }

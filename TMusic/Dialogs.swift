@@ -13,9 +13,12 @@ final class Dialogs {
     var stream: StreamService?
     var findPodcast: PodcastQuery?
     var picking = false
+    /// Seçilen videoların yalnızca sesi alınsın.
+    private(set) var converting = false
     private(set) var pickingKind = MediaKind.music
 
-    func pick(_ kind: MediaKind) {
+    func pick(_ kind: MediaKind, converting: Bool = false) {
+        self.converting = converting
         pickingKind = kind
         picking = true
     }
@@ -58,11 +61,12 @@ struct DialogHost: ViewModifier {
                      : "“\(item.title)” T-Music’ten kaldırılacak. \(item.service?.title ?? "") kitaplığın değişmez.")
             }
             .fileImporter(isPresented: Binding(get: { active && dialogs.picking }, set: { dialogs.picking = $0 }),
-                          allowedContentTypes: [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
+                          allowedContentTypes: dialogs.converting ? [.movie] : [.audio, .movie, .folder, .zip], allowsMultipleSelection: true) { result in
                 switch result {
                 case .success(let urls):
                     let kind = dialogs.pickingKind
-                    Task { await library.importFiles(urls, as: kind) }
+                    let converting = dialogs.converting
+                    Task { if converting { await library.extractAudio(urls) } else { await library.importFiles(urls, as: kind) } }
                 case .failure(let error):
                     library.message = error.localizedDescription
                 }
