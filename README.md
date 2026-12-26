@@ -35,8 +35,7 @@ yeniden derlemen gerekir.
   Çalma listesinden gelen şarkılar yalnızca Listeler'de görünür; liste menüsünden değiştirilebilir.
   İlk seferde [Spotify geliştirici sayfasında](https://developer.spotify.com/dashboard) uygulama kaydı aç
   (Web API, Redirect URI: `tmusic://spotify`) ve Client ID'yi uygulamaya yapıştır.
-- **+ > Apple Music'ten ekle**: abonelikle internetten çalar, dosya inmez.
-  Uyku zamanlayıcısı Spotify ve Apple Music şarkılarında çalışmaz.
+  Uyku zamanlayıcısı Spotify şarkılarında çalışmaz.
 - **+ > iTunes'tan aldıklarımı ekle**: iTunes Store'dan satın alınıp cihaza indirilen şarkılar.
   Apple Music aboneliğiyle inen şarkılar buradan eklenemez.
 - **+ > Podcast ara veya bağlantı yapıştır**: Apple Podcasts bağlantısı, RSS adresi ya da podcast adı.
